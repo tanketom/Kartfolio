@@ -1204,6 +1204,10 @@ Cross-reference if you find half-implemented work:
   walkovers), a grand final (Tom 59–77% on s04 form). Proposed alongside it and not built: a
   rung ladder (you can only climb when the people above you are in the room, and the top rung
   has no reason to race) and pairs drawn from the table each GP
+- **The GP page on phones** — `/timeline/<gpid>` was about 100px wider than a 375px screen
+  (the results table is 460px and its section does not scroll). Below 640px each result is a
+  card: rank, racer and points on one line, character and Elo change under it, flags on
+  their own line and allowed to wrap. Measured at 375 and 320 on GPs with and without flags
 
 ## Parked work — pick up from here
 

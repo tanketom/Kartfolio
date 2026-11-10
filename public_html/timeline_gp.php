@@ -266,7 +266,7 @@ include __DIR__ . '/../private/templates/header.php';
                 ?>
                 <tr class="<?= $rowClass ?>">
                     <td class="gp-rank">#<?= (int)$row['rank'] ?></td>
-                    <td>
+                    <td class="gp-c-racer">
                         <a href="/racer/<?= (int)$row['racer_id'] ?>" class="gp-racer-link">
                             <strong><?= htmlspecialchars($row['name']) ?></strong>
                             <?php if ($row['nickname']): ?>
@@ -274,14 +274,14 @@ include __DIR__ . '/../private/templates/header.php';
                             <?php endif; ?>
                         </a>
                     </td>
-                    <td>
+                    <td class="gp-c-char">
                         <?= htmlspecialchars($row['character_used'] ?: '—') ?>
                         <?php if ($row['kart_setup']): ?>
                             <small class="gp-setup"><?= htmlspecialchars($row['kart_setup']) ?></small>
                         <?php endif; ?>
                     </td>
-                    <td class="num"><strong><?= (int)$row['gp_points'] ?></strong></td>
-                    <td class="num">
+                    <td class="num gp-c-points"><strong><?= (int)$row['gp_points'] ?></strong></td>
+                    <td class="num gp-c-elo">
                         <?php if ($eloDelta !== null):
                             $d = $eloDelta; ?>
                             <span class="elo-delta <?= $d > 0 ? 'pos' : ($d < 0 ? 'neg' : 'zero') ?>">
@@ -506,6 +506,25 @@ include __DIR__ . '/../private/templates/header.php';
     .gp-detail-header { flex-direction: column; align-items: flex-start; }
     .gp-results-table { font-size: 0.85rem; }
     .gp-results-table th, .gp-results-table td { padding: 8px 10px; }
+}
+/* Phones: a card per racer. The table was 460px wide on a 375px screen and its
+   section does not scroll, so the whole page slid sideways. */
+@media (max-width: 640px) {
+    .gp-results-table, .gp-results-table tbody { display: block; }
+    .gp-results-table thead { position: absolute; left: -9999px; }
+    .gp-results-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 10px 12px; border-bottom: 1px solid var(--gray-200); }
+    .gp-results-table tr:last-child { border-bottom: 0; }
+    .gp-results-table td { padding: 0; border: 0; min-width: 0; }
+    .gp-results-table td.gp-rank     { grid-column: 1; grid-row: 1; }
+    .gp-results-table td.gp-c-racer  { grid-column: 2; grid-row: 1; overflow-wrap: anywhere; }
+    .gp-results-table td.gp-c-points { grid-column: 3; grid-row: 1; font-size: 1.15rem; }
+    .gp-results-table td.gp-c-points::after { content: ' pts'; font-size: 0.7rem; font-weight: 400; color: var(--gray-500); }
+    .gp-results-table td.gp-c-char   { grid-column: 2; grid-row: 2; font-size: 0.8rem; color: var(--gray-700); overflow-wrap: anywhere; }
+    .gp-results-table td.gp-c-elo    { grid-column: 3; grid-row: 2; font-size: 0.8rem; }
+    .gp-results-table td.gp-c-elo::before { content: 'Elo '; color: var(--gray-500); }
+    .gp-results-table td.gp-flags    { grid-column: 1 / -1; grid-row: 3; }
+    .gp-results-table .flag { white-space: normal; }
+    .gp-setup { display: inline; }
 }
 </style>
 
