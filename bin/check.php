@@ -148,6 +148,12 @@ $ssNet = fn($id) => $ssFig[$id]['won'] - $ssFig[$id]['lost'];
 $ssWant = $ssNet($ssIds[0]) !== $ssNet($ssIds[1]) ? ($ssNet($ssIds[0]) > $ssNet($ssIds[1]) ? $ssIds[0] : $ssIds[1]) : ($ssFig[$ssIds[0]]['plain'] != $ssFig[$ssIds[1]]['plain'] ? ($ssFig[$ssIds[0]]['plain'] > $ssFig[$ssIds[1]]['plain'] ? $ssIds[0] : $ssIds[1]) : $ssIds[0]);
 $ok('level on points: head to head decides, then points without the bonus', $ssTie[0]['id'] === $ssWant && $ssFig[$ssIds[0]]['won'] === $ssFig[$ssIds[1]]['lost']);
 $ok('the tie is explained in words', str_starts_with(tieExplainSlipstream($pdo, 's05', $ssRules, $ssTie[0], $ssTie[1]), 'Level on points'));
+$ssBoardWk = slipstreamWeekBoard($ss, '2026-11-11');
+$ok('the sign shows the frozen table from the top, and the week so far', array_column($ssBoardWk['rows'], 'id') === [1, 2, 3, 4] && $ssBoardWk['rows'][0]['place'] === 1 && $ssBoardWk['rows'][1]['place'] === 1 && $ssBoardWk['rows'][2]['week'] == 4.0 && $ssBoardWk['rows'][2]['counted'] === 2 && $ssBoardWk['rows'][1]['week'] === null, json_encode($ssBoardWk['rows']));
+$ok('before the season starts the sign shows last season\'s order', slipstreamWeekBoard(slipstreamFromRows([], $ssSeed, ['bonus' => 1.0]), '2026-11-03')['seed'] === true && array_column(slipstreamWeekBoard(slipstreamFromRows([], $ssSeed, ['bonus' => 1.0]), '2026-11-03')['rows'], 'id') === [1, 2, 3]);
+$ssGpid = array_key_last($ssLive['frames']);
+$ssNotes = scoringGpNotes($pdo, 's05', $ssGpid);
+$ok('the GP page says what each racer took from a GP', count($ssNotes) === count(seasonGpGroups($pdo, 's05')[$ssGpid]) && !array_filter($ssNotes, fn($n) => !in_array($n[0], ['bonus', 'plain', 'out'], true) || !str_starts_with($n[1], '💨')) && scoringGpNotes($pdo, 's01', 's01gp01') === []);
 $ok('the bonus setting is clamped to 0–5', slipstreamKnobs(['ss_bonus' => 99])['bonus'] === 5.0 && slipstreamKnobs(['ss_bonus' => -1])['bonus'] === 0.0 && slipstreamKnobs([])['bonus'] === 1.0);
 
 echo "omkredits\n";
@@ -483,7 +489,7 @@ echo "pages\n";
 $pages = [];
 foreach (glob("$root/public_html/*.php") as $f) $pages[basename($f, '.php')] = [];
 unset($pages['login'], $pages['logout']);
-$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
+$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
 $racerIds = $pdo->query("SELECT id FROM racers ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
 $renderer = tempnam(sys_get_temp_dir(), 'render'); file_put_contents($renderer, '<?php
 // Renders one page from the CLI. A page may exit() (a redirect, a "not found"),

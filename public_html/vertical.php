@@ -34,7 +34,7 @@ $ttMap = $isTerritory ? territoryMapPayload($pdo, $seasonId) : null;
 // Systems with their own panel in the map's slot: Kart Bingo's card wall and
 // The Price Is Right's price board. Everything they need comes from the season
 // cache; the standings below shrink to five like on Territory seasons.
-$signPanel = in_array($scoringSystem, ['kart_bingo', 'price_is_right'], true) ? $scoringSystem : null;
+$signPanel = in_array($scoringSystem, ['kart_bingo', 'price_is_right', 'slipstream'], true) ? $scoringSystem : null;
 // A team season's panel is the team table, once there are teams to show.
 $signTeams = isTeamSeason($pdo, $seasonId) ? getTeamStandings($pdo, $seasonId) : [];
 if ($signTeams) $signPanel = 'teams';
@@ -152,6 +152,30 @@ while($row = $newsStmt->fetch()) {
             </div>
             <?php endforeach; ?>
             <div class="sp-hint">✓ raced this week: <?= (int)$rc['knobs']['show'] ?> point. ⭐ beat their number: <?= (int)$rc['knobs']['beat'] ?> points. The number beside each name is theirs to beat.</div>
+        </section>
+        <?php elseif ($signPanel === 'slipstream'):
+            // The table as it froze on Monday: anyone above you on it is worth more to you all week.
+            $ssBoard = slipstreamWeekBoard(slipstreamSeason($pdo, $seasonId, (array)$rules), date('Y-m-d'));
+            $ssBonus = slipstreamKnobs((array)$rules)['bonus'];
+            $ssRows  = array_slice($ssBoard['rows'], 0, 9); ?>
+        <section class="sign-panel sign-panel--slip">
+            <div class="sp-title"><h3>💨 Slipstream</h3><span><?= $ssBoard['seed'] ? 'week one: last season’s order' : 'the table on Monday ' . date('j M', strtotime($ssBoard['monday'])) ?></span></div>
+            <?php if (!$ssRows): ?>
+                <p class="sp-empty">The table is set with the first result of the season.</p>
+            <?php else: ?>
+            <div class="sp-slip">
+                <?php foreach ($ssRows as $r): ?>
+                <div class="sp-slip-row<?= $r['place'] === 1 ? ' is-top' : '' ?><?= $r['week'] === null ? ' is-idle' : '' ?>">
+                    <span class="r"><?= $r['place'] ?? '–' ?></span>
+                    <span class="n"><span class="sp-dot" style="background:<?= $racerColour[$r['id']] ?? '#999' ?>"></span><?= htmlspecialchars($names[$r['id']] ?? '') ?></span>
+                    <span class="v"><?= $r['value'] === null ? '–' : ($ssBoard['seed'] ? ordinal((int)$r['value']) : htmlspecialchars(scoreNum($r['value']))) ?></span>
+                    <span class="sp-pips"><?php for ($i = 0; $i < SLIPSTREAM_GPS_PER_WEEK; $i++): ?><i class="<?= $i < $r['counted'] ? 'on' : '' ?>"></i><?php endfor; ?></span>
+                    <span class="w"><?= $r['week'] === null ? '' : '+' . htmlspecialchars(scoreNum($r['week'])) ?></span>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+            <div class="sp-hint">Finish ahead of anyone above you on this table: <?= htmlspecialchars(scoreNum(1 + $ssBonus)) ?> points instead of 1. It stays as it is until Monday. Green boxes are GPs counted this week, best <?= SLIPSTREAM_GPS_PER_WEEK ?> count<?= count($ssBoard['rows']) > count($ssRows) ? '. ' . (count($ssBoard['rows']) - count($ssRows)) . ' more racers are further down' : '' ?>.</div>
         </section>
         <?php elseif ($signPanel === 'kart_bingo'): ?>
         <section class="sign-panel">

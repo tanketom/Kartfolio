@@ -1195,7 +1195,11 @@ Cross-reference if you find half-implemented work:
   points is theirs, but the best racer in the room wins only 56–67% of single GPs. At +1 it
   opens s01 and tightens every table; s04 stays Tom's at any setting. **Known and accepted:**
   a strong racer who arrives late finds everyone above them, so every win counts double until
-  they catch up (Dom tied s01 from 4 of 8 weeks). Replayed and dropped along the way: a
+  they catch up (Dom tied s01 from 4 of 8 weeks). The GP page shows what each racer took
+  from that GP through the registry's optional `gp_notes` fn and `scoringGpNotes()`, so
+  the page does not ask which system is running; a new system that wants a line there adds
+  the key. The Lounge sign's panel is `slipstreamWeekBoard()`: the table as it froze on
+  Monday, with each racer's week so far. Replayed and dropped along the way: a
   handicap from past averages (Tom improves every season), weekly fixtures (half were
   walkovers), a grand final (Tom 59–77% on s04 form). Proposed alongside it and not built: a
   rung ladder (you can only climb when the people above you are in the room, and the top rung

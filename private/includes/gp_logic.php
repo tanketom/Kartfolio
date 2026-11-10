@@ -374,6 +374,7 @@ function getScoringSystemRegistry(): array {
             'sort'                   => 'sortStandingsSlipstream',
             'tie_explain'            => 'tieExplainSlipstream',
             'trim_zeros'             => true,               // 53 and 52.5, not 53.00
+            'gp_notes'               => 'slipstreamGpNotes', // what each racer took from one GP, on the GP page
         ],
 
         'kart_bingo' => [
@@ -1967,6 +1968,18 @@ function scoringSystemBanner(PDO $pdo, string $season_id): ?array {
     return ($fn !== null && function_exists($fn)) ? $fn($pdo, $season_id) : null;
 }
 
+/**
+ * What a GP was worth to each racer under the season's system, for the GP page:
+ * [racer_id => [kind, text]] from the registry's optional 'gp_notes' fn, or []
+ * when the system has nothing to add. kind is bonus | plain | out, which the
+ * page styles; it never asks which system is running (§2a).
+ */
+function scoringGpNotes(PDO $pdo, string $season_id, string $gpid): array {
+    $system = getSeasonRules($pdo, $season_id)['scoring_system'] ?? 'average_attendance';
+    $fn = getScoringSystemDef($system)['gp_notes'] ?? null;
+    return ($fn !== null && function_exists($fn)) ? $fn($pdo, $season_id, $gpid) : [];
+}
+
 /** A standings score as text: whole numbers for a system that only scores whole points, two decimals otherwise. */
 function scoreText(string $system, $score): string {
     $def = getScoringSystemDef($system);
@@ -3431,7 +3444,7 @@ function slipstreamTotal(array $byWeek, int $keep, string $field = 'pts'): array
  *   'racers' => [rid => points, base, bonus (both from what counted), plain
  *                (the score with no bonus), gps, weeks, by_week => [monday =>
  *                ['pts', 'kept', 'list' => [['gpid','base','bonus','pts','counted',
- *                'beat' => [other rid => true when they were above]], …]]]]
+ *                'beat' => [other rid => true when they were above], 'level' => [rids]], …]]]]
  *   'weeks'  => [mondays the league raced], 'keep' => how many count today,
  *   'tables' => [monday => ['seed' => bool, 'order' => [rid => points, or place when seeded]]],
  *   'table'  => [rid => points] as it stands now (next Monday's table), 'seed' => $seed as given,
@@ -3464,10 +3477,10 @@ function slipstreamFromRows(array $rows, array $seed, array $k): array {
             foreach ($by as $rid => $bw) $cur[$rid] = slipstreamTotal($bw, $keep)['score'];
         }
         foreach ($gp['pts'] as $rid => $p) {
-            $base = 0.0; $extra = 0.0; $beat = [];
+            $base = 0.0; $extra = 0.0; $beat = []; $level = [];
             foreach ($gp['pts'] as $o => $q) {
                 if ($o === $rid) continue;
-                if ($p === $q) { $base += 0.5; continue; }
+                if ($p === $q) { $base += 0.5; $level[] = $o; continue; }
                 if ($p < $q) continue;
                 $base += 1;
                 $above = $seeded
@@ -3476,7 +3489,7 @@ function slipstreamFromRows(array $rows, array $seed, array $k): array {
                 $beat[$o] = $above;
                 if ($above) $extra += $bonus;
             }
-            $by[$rid][$wk][] = ['gpid' => $gpid, 'base' => $base, 'bonus' => $extra, 'pts' => $base + $extra, 'beat' => $beat];
+            $by[$rid][$wk][] = ['gpid' => $gpid, 'base' => $base, 'bonus' => $extra, 'pts' => $base + $extra, 'beat' => $beat, 'level' => $level];
             $count[$rid] = ($count[$rid] ?? 0) + 1;
         }
         foreach ($gp['pts'] as $rid => $_) $cur[$rid] = slipstreamTotal($by[$rid], $keep)['score'];
@@ -3568,6 +3581,63 @@ function slipstreamAbove(array $table, int $racer_id): array {
         if ($rid === $racer_id) continue;
         $above = $table['seed'] ? (!isset($o[$racer_id]) || $v < $o[$racer_id]) : $v > ($o[$racer_id] ?? 0);
         if ($above) $out[] = (int)$rid;
+    }
+    return $out;
+}
+
+/**
+ * The week of $date for a sign: the frozen table from the top, and what each
+ * racer has taken so far this week.
+ * ['monday', 'seed' => bool, 'rows' => [['id', 'place' (in the frozen table,
+ * shared when level; null when not on it), 'value' (points on Monday, or last
+ * season's place when seeded), 'week' (points this week, null if not raced),
+ * 'gps' (raced this week), 'counted' (of them, how many count)], …]]
+ * Racers on the table come first, in its order; anyone else who has raced this
+ * week follows.
+ */
+function slipstreamWeekBoard(array $season, string $date): array {
+    $wk = rollCallWeekOf($date);
+    $table = slipstreamTableFor($season, $date);
+    $order = $table['order'];
+    if ($table['seed']) asort($order); else arsort($order);
+    $rows = []; $place = 0; $n = 0; $last = null;
+    $thisWeek = function (int $rid) use ($season, $wk): array {
+        $list = $season['racers'][$rid]['by_week'][$wk]['list'] ?? null;
+        if ($list === null) return ['week' => null, 'gps' => 0, 'counted' => 0];
+        $t = slipstreamTotal([$wk => $list], 1);
+        return ['week' => $t['score'], 'gps' => count($list), 'counted' => count($t['counted'][$wk] ?? [])];
+    };
+    foreach ($order as $rid => $v) {
+        $n++;
+        if ($last === null || $v != $last) { $place = $n; $last = $v; }
+        $rows[] = ['id' => (int)$rid, 'place' => $place, 'value' => $v] + $thisWeek((int)$rid);
+    }
+    foreach ($season['racers'] as $rid => $x) {
+        if (isset($order[$rid]) || !isset($x['by_week'][$wk])) continue;
+        $rows[] = ['id' => (int)$rid, 'place' => null, 'value' => null] + $thisWeek((int)$rid);
+    }
+    return ['monday' => $wk, 'seed' => $table['seed'], 'rows' => $rows];
+}
+
+/**
+ * What each racer took from one GP, for the GP page (the registry's 'gp_notes'):
+ * [racer_id => [kind, text]], kind = bonus | plain | out (it does not count).
+ */
+function slipstreamGpNotes(PDO $pdo, string $season_id, string $gpid): array {
+    $s = slipstreamSeason($pdo, $season_id, (array)getSeasonRules($pdo, $season_id));
+    $names = racerNamesMap($pdo);
+    $plus = ' (+' . scoreNum($s['knobs']['bonus']) . ')';
+    $out = [];
+    foreach ($s['racers'] as $rid => $x) foreach ($x['by_week'] as $w) foreach ($w['list'] as $e) {
+        if ($e['gpid'] !== $gpid) continue;
+        // Racers who were above them first: those are the ones that paid extra.
+        $beat = $e['beat']; arsort($beat);
+        $bits = [];
+        foreach ($beat as $o => $above) $bits[] = ($names[$o] ?? '?') . ($above ? $plus : '');
+        $text = '💨 ' . scoreNum($e['pts']) . ($bits ? ' · beat ' . implode(', ', $bits) : '');
+        if ($e['level']) $text .= ' · level with ' . implode(', ', array_map(fn($o) => $names[$o] ?? '?', $e['level']));
+        if (!$e['counted']) $text .= $w['kept'] ? ' · not one of their best ' . SLIPSTREAM_GPS_PER_WEEK . ' that week' : ' · in a week that was dropped';
+        $out[(int)$rid] = [!$e['counted'] ? 'out' : ($e['bonus'] > 0 ? 'bonus' : 'plain'), $text];
     }
     return $out;
 }

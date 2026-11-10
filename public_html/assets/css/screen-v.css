@@ -534,6 +534,16 @@ body {
 .sp-ladder .m { font-family: 'DM Mono', monospace; font-size: 60px; }
 .sp-ladder small { grid-column: 2 / -1; font-size: 28px; color: #6b6560; font-weight: 600; white-space: nowrap; }
 .sp-hint { font-size: 32px; color: #6b6560; font-weight: 600; }
+/* Slipstream: the table as it froze on Monday, and the week so far */
+.signage-container .sign-panel--slip { justify-content: space-between; gap: 24px; }
+.sp-slip { display: grid; gap: 14px; }
+.sp-slip-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 150px auto 130px; gap: 24px; align-items: center; background: #fff; border: 4px solid #e6e2d8; border-radius: 22px; padding: 16px 28px; }
+.sp-slip-row.is-top { border-color: #F5B400; box-shadow: 0 0 0 8px #fff3c4; }
+.sp-slip-row .r { font-family: var(--font-display); font-size: 56px; font-weight: 700; color: var(--nintendo-red); text-align: center; }
+.sp-slip-row .n { font-size: 46px; font-weight: 800; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-slip-row .v { font-family: 'DM Mono', monospace; font-size: 50px; text-align: right; color: #1b1b1f; }
+.sp-slip-row .w { font-family: 'DM Mono', monospace; font-size: 50px; text-align: right; color: #14602c; font-weight: 500; }
+.sp-slip-row.is-idle .n, .sp-slip-row.is-idle .v { color: #6b6560; }
 
 /* ── Front-page parity: tie chips, new badges, Mikkoliiga, tonight's strip ── */
 /* The tie chip rides next to the NAME, not in the rank column: that column is

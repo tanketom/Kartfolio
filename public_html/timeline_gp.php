@@ -151,6 +151,11 @@ if (($season['scoring_system'] ?? '') === 'haunted') {
     }
 }
 
+// ── 3c. What this GP was worth under the season's system, if it says (Slipstream) ──
+$gpNotes = [];
+try { $gpNotes = scoringGpNotes($pdo, $seasonId, $gpid); }
+catch (Throwable $e) { error_log('gp notes: ' . $e->getMessage()); }
+
 // ── 4. Adjacent GPs for prev/next navigation within the season ─────────
 $navStmt = $pdo->prepare("
     SELECT DISTINCT gpid FROM results
@@ -291,6 +296,7 @@ include __DIR__ . '/../private/templates/header.php';
                         <?php if ($row['is_lol']): ?><?php if (isset($lolOffsets[(int)$row['result_id']])): ?><span class="flag flag-lol flag-offset" title="Paid for at the OMK Exchange. It still happened.">😂 LOL · offset by <?= htmlspecialchars($row['name']) ?></span><?php else: ?><span class="flag flag-lol">😂 LOL</span><?php endif; ?><?php endif; ?>
                         <?php if ((int)$row['gp_points'] === MK_MAX_GP_POINTS): ?><span class="flag flag-perfect">💎 Perfect</span><?php endif; ?>
                         <?php if (isset($hauntOutcome[(int)$row['racer_id']])): [$hk, $ht] = $hauntOutcome[(int)$row['racer_id']]; ?><span class="flag flag-haunt flag-haunt--<?= $hk ?>"><?= htmlspecialchars($ht) ?></span><?php endif; ?>
+                        <?php if (isset($gpNotes[(int)$row['racer_id']])): [$nk, $nt] = $gpNotes[(int)$row['racer_id']]; ?><span class="flag flag-note flag-note--<?= htmlspecialchars($nk) ?>"><?= htmlspecialchars($nt) ?></span><?php endif; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>
@@ -457,6 +463,10 @@ include __DIR__ . '/../private/templates/header.php';
 .flag-haunt--beat  { background: #e8f7ec; color: #14602c; }
 .flag-haunt--heart { background: #fde8e8; color: #9b1c1c; }
 .flag-haunt--safe, .flag-haunt--ghost { background: #f1efe9; color: #5b5546; }
+.flag-note { white-space: normal; }
+.flag-note--bonus { background: #e8f7ec; color: #14602c; }
+.flag-note--plain { background: #eef3fb; color: #1f4b8f; }
+.flag-note--out   { background: #f1efe9; color: #5b5546; }
 
 .gp-story-section {
     background: var(--gray-50);
