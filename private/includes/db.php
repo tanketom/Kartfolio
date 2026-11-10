@@ -355,6 +355,7 @@ try {
         "hn_hearts INTEGER DEFAULT 3", "hn_margin INTEGER DEFAULT 5", "hn_creep FLOAT DEFAULT 1.0",   // The Real Monster Was Yourself
         "hn_pack_cost INTEGER DEFAULT 25", "hn_heart_cost INTEGER DEFAULT 25",
         "rc_show INTEGER DEFAULT 1", "rc_beat INTEGER DEFAULT 3", "rc_swap INTEGER DEFAULT 1",   // Roll Call
+        "ss_bonus FLOAT DEFAULT 1.0",                                                // Slipstream: extra for beating someone above you
     ] as $col) {
         try { $pdo->exec("ALTER TABLE season_meta ADD COLUMN $col"); } catch (PDOException $e) {}
     }

@@ -675,7 +675,7 @@ Cross-reference if you find half-implemented work:
   (`assets/img/omk-favicon-{32,64,180,512}.png`, generated with GD from
   `omk-seal-white.png`), wired in `header.php`; the drawn SVG crest is gone
 - **Mikkoliiga** best-20 → best-10 (`MIKKOLIIGA_BEST_X`)
-- **Registry tooltips** (§2a) — `tooltip` key on all 14 systems +
+- **Registry tooltips** (§2a) — `tooltip` key on every system +
   `scoringTooltipFromBreakdown()`; removed the hardcoded if/else chains from
   `index.php`, `racer.php` and `scoring.php`
 - **Positional Points explainer** — `/scoring` gained the ladder, count-back
@@ -1177,6 +1177,29 @@ Cross-reference if you find half-implemented work:
   of them (`everySeason` in `badgeCareerContext()`). Archived only, so the start of a
   new season does not strip it from someone who has not raced yet; skipping a season
   loses it for good once that season is archived
+- **Slipstream** (`slipstream`) — 1 point per racer you finish ahead of in a GP (level on GP
+  points is half each; humans only), plus `ss_bonus` (the one knob, default 1, 0–5) when that
+  racer was above you in the table **on Monday**. The table is frozen for the week: a live
+  table was tried first and the order one night's GPs were entered in moved totals by up to
+  9 points and flipped a title. Week 1's table is last season's final places
+  (`slipstreamSeed()`: the placement snapshot when archived, `seasonPlacements()` otherwise).
+  Best `SLIPSTREAM_GPS_PER_WEEK` (3) GPs of a week count, and the best
+  `SLIPSTREAM_WEEK_SHARE` (three quarters, rounded up) of the weeks **the league has raced so
+  far**, so a week nobody raced costs nobody. Pure engine `slipstreamFromRows()`, cached
+  wrapper `slipstreamSeason()` keyed on season + bonus, replay via its `frames`. Tie-break is
+  two levels, so it has its own `sort` + `tie_explain`: the head-to-head record **inside the
+  group of level racers**, then `plain` (the score with no bonus at all). `trim_zeros` on the
+  registry entry prints 53 and 52.5 through `scoreText()`; half points exist, so
+  `whole_points` would round them away. Replayed before it was built (s01, s02, s04): Tom or
+  Dom finish ahead of everyone else in 70–98% of shared GPs, so every system that adds up
+  points is theirs, but the best racer in the room wins only 56–67% of single GPs. At +1 it
+  opens s01 and tightens every table; s04 stays Tom's at any setting. **Known and accepted:**
+  a strong racer who arrives late finds everyone above them, so every win counts double until
+  they catch up (Dom tied s01 from 4 of 8 weeks). Replayed and dropped along the way: a
+  handicap from past averages (Tom improves every season), weekly fixtures (half were
+  walkovers), a grand final (Tom 59–77% on s04 form). Proposed alongside it and not built: a
+  rung ladder (you can only climb when the people above you are in the room, and the top rung
+  has no reason to race) and pairs drawn from the table each GP
 
 ## Parked work — pick up from here
 

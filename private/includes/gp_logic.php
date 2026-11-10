@@ -362,6 +362,20 @@ function getScoringSystemRegistry(): array {
             'page_label'             => 'The team table',
         ],
 
+        'slipstream' => [
+            'name'                   => 'Slipstream',
+            'icon'                   => '💨',
+            'description'            => fn($rules) => 'A point for every racer you beat, +' . scoreNum(slipstreamKnobs((array)$rules)['bonus']) . ' if they were above you in the table on Monday',
+            'long_description'       => "Every GP you score a point for each racer you finish ahead of, and a bonus on top when that racer was above you in the table on Monday morning. The table is frozen for the week, so all week you know who is worth more to you, and the leader is worth more to everyone. In the first week the table is last season's final order, so the champion starts as the target. Only your best " . SLIPSTREAM_GPS_PER_WEEK . " GPs of each week count, and only your best three quarters of the weeks the league has raced, so racing every night does not win it and a week away does not lose it. Level on GP points is half a point each. Ties in the table go to the head-to-head record between the racers who are level, then to their points without the bonus.",
+            'calculate'              => 'calculateSlipstreamScore',
+            'breakdown'              => 'breakdownSlipstream',
+            'tooltip'                => 'tooltipSlipstream',
+            'qualifies_by_threshold' => true,
+            'sort'                   => 'sortStandingsSlipstream',
+            'tie_explain'            => 'tieExplainSlipstream',
+            'trim_zeros'             => true,               // 53 and 52.5, not 53.00
+        ],
+
         'kart_bingo' => [
             'name'                   => 'Kart Bingo',
             'icon'                   => '🎱',
@@ -1540,6 +1554,8 @@ function progressiveSeasonReplay(PDO $pdo, string $system, string $season_id, ar
             return hauntedSeason($pdo, $season_id, $rules)['frames'];
         case 'roll_call':
             return rollCallSeason($pdo, $season_id, $rules)['frames'];
+        case 'slipstream':
+            return slipstreamSeason($pdo, $season_id, $rules)['frames'];
     }
     return null;
 }
@@ -1953,7 +1969,9 @@ function scoringSystemBanner(PDO $pdo, string $season_id): ?array {
 
 /** A standings score as text: whole numbers for a system that only scores whole points, two decimals otherwise. */
 function scoreText(string $system, $score): string {
-    return number_format((float)$score, !empty(getScoringSystemDef($system)['whole_points']) ? 0 : 2);
+    $def = getScoringSystemDef($system);
+    if (!empty($def['trim_zeros'])) return scoreNum($score);   // half points exist, so no fixed decimals
+    return number_format((float)$score, !empty($def['whole_points']) ? 0 : 2);
 }
 
 /** scoreDisplayFromBreakdown() for one racer, skipping the breakdown entirely when the system has no display. */
@@ -3338,6 +3356,305 @@ function tieExplainPositional($pdo, $season_id, $rules, $a, $b): string {
     return 'Level on points and count-back · ordered alphabetically';
 }
 
+
+// ============================================================================
+// SLIPSTREAM — a point for every racer you beat, more if they were ahead of you
+//
+// In each GP you score 1 for every other racer you finish ahead of (half each
+// when level on GP points), plus the bonus (ss_bonus, default 1) when that
+// racer sat above you in the table on Monday morning. The table is frozen for
+// the week, so the order results are entered in cannot change anyone's points,
+// and everyone knows all week who is worth more to them. In the first week
+// raced the table is last season's final order: the champion starts as the
+// target.
+//
+// What counts: your best SLIPSTREAM_GPS_PER_WEEK GPs of each week, and your
+// best SLIPSTREAM_WEEK_SHARE of the weeks the league has raced so far (6 of 8,
+// 10 of 13). Without the weekly cap the most-present racer wins; without the
+// dropped weeks a holiday decides the title.
+//
+// Chosen after replaying s01, s02 and s04: Tom or Dom finish ahead of everyone
+// else in 70–98% of shared GPs, so any system that adds up points is theirs,
+// but the best racer in the room wins only 56–67% of single GPs. A live table
+// was tried first and dropped: shuffling the order of one night's GPs moved
+// totals by up to 9 points and flipped s01's title.
+// Known and accepted: a strong racer who arrives late finds everyone above
+// them, so every win is worth double until they have caught up.
+// ============================================================================
+
+const SLIPSTREAM_GPS_PER_WEEK = 3;
+const SLIPSTREAM_WEEK_SHARE   = 0.75;
+
+function slipstreamKnobs(array $rules): array {
+    return ['bonus' => max(0.0, min(5.0, round((float)($rules['ss_bonus'] ?? 1.0), 2)))];
+}
+
+/** How many of $leagueWeeks weeks count: three quarters, rounded up, at least one. */
+function slipstreamWeeksKept(int $leagueWeeks): int {
+    return max(1, (int)ceil(SLIPSTREAM_WEEK_SHARE * $leagueWeeks - 1e-9));
+}
+
+/**
+ * One racer's total from their weeks. $byWeek: [monday => [entry, …]] where an
+ * entry has 'pts' and 'base'. $field picks which is summed ('base' = the score
+ * with no bonus at all, the second tie-break). Best GPs of a week: highest
+ * first, earlier first when level. Best weeks: highest first, earlier first.
+ * Returns ['score', 'weeks' => [monday => score], 'kept' => [monday => true],
+ * 'counted' => [monday => [entry index => true]]].
+ */
+function slipstreamTotal(array $byWeek, int $keep, string $field = 'pts'): array {
+    $weeks = []; $counted = [];
+    foreach ($byWeek as $wk => $list) {
+        $idx = array_keys($list);
+        usort($idx, fn($a, $b) => ($list[$b][$field] <=> $list[$a][$field]) ?: ($a <=> $b));
+        $sum = 0.0;
+        foreach (array_slice($idx, 0, SLIPSTREAM_GPS_PER_WEEK) as $i) { $sum += $list[$i][$field]; $counted[$wk][$i] = true; }
+        $weeks[$wk] = $sum;
+    }
+    $order = array_keys($weeks);
+    usort($order, fn($a, $b) => ($weeks[$b] <=> $weeks[$a]) ?: strcmp((string)$a, (string)$b));
+    $kept = array_fill_keys(array_slice($order, 0, $keep), true);
+    $score = 0.0;
+    foreach ($kept as $wk => $_) $score += $weeks[$wk];
+    return ['score' => $score, 'weeks' => $weeks, 'kept' => $kept, 'counted' => $counted];
+}
+
+/**
+ * The scoring itself, pure: no database, so bin/check.php can test it on rows
+ * it made up.
+ *
+ * $rows: racer_id, gpid, gp_points, race_date — any order, sorted here.
+ * $seed: [racer_id => place last season, 1 = champion]; the table for the
+ *        first week raced. Empty = no bonus that week.
+ *
+ * Returns
+ *   'racers' => [rid => points, base, bonus (both from what counted), plain
+ *                (the score with no bonus), gps, weeks, by_week => [monday =>
+ *                ['pts', 'kept', 'list' => [['gpid','base','bonus','pts','counted',
+ *                'beat' => [other rid => true when they were above]], …]]]]
+ *   'weeks'  => [mondays the league raced], 'keep' => how many count today,
+ *   'tables' => [monday => ['seed' => bool, 'order' => [rid => points, or place when seeded]]],
+ *   'table'  => [rid => points] as it stands now (next Monday's table), 'seed' => $seed as given,
+ *   'frames' => [gpid => [rid => ['score', 'gps']]]
+ */
+function slipstreamFromRows(array $rows, array $seed, array $k): array {
+    $bonus = (float)$k['bonus'];
+    $gps = [];
+    foreach ($rows as $r) {
+        $g = (string)$r['gpid']; $d = substr((string)$r['race_date'], 0, 10);
+        if (!isset($gps[$g])) $gps[$g] = ['date' => $d, 'pts' => []];
+        elseif (strcmp($d, $gps[$g]['date']) < 0) $gps[$g]['date'] = $d;
+        $gps[$g]['pts'][(int)$r['racer_id']] = (int)$r['gp_points'];
+    }
+    uksort($gps, fn($a, $b) => strcmp($gps[$a]['date'], $gps[$b]['date']) ?: strnatcmp($a, $b));
+
+    $by = []; $count = []; $weeks = []; $tables = []; $frames = [];
+    $week = null; $table = []; $seeded = false; $keep = 1;
+    $cur = [];   // everyone's total as it stands, kept up to date GP by GP
+    foreach ($gps as $gpid => $gp) {
+        $wk = rollCallWeekOf($gp['date']);
+        if ($wk !== $week) {
+            // Monday: freeze the table for the week. Before anyone has raced it is last season's order.
+            $seeded = !$weeks;
+            $table  = $seeded ? $seed : $cur;
+            $tables[$wk] = ['seed' => $seeded, 'order' => $table];
+            $week = $wk; $weeks[] = $wk;
+            // A new league week can let one more of everyone's weeks count.
+            $keep = slipstreamWeeksKept(count($weeks));
+            foreach ($by as $rid => $bw) $cur[$rid] = slipstreamTotal($bw, $keep)['score'];
+        }
+        foreach ($gp['pts'] as $rid => $p) {
+            $base = 0.0; $extra = 0.0; $beat = [];
+            foreach ($gp['pts'] as $o => $q) {
+                if ($o === $rid) continue;
+                if ($p === $q) { $base += 0.5; continue; }
+                if ($p < $q) continue;
+                $base += 1;
+                $above = $seeded
+                    ? isset($table[$o]) && (!isset($table[$rid]) || $table[$o] < $table[$rid])
+                    : ($table[$o] ?? 0) > ($table[$rid] ?? 0);
+                $beat[$o] = $above;
+                if ($above) $extra += $bonus;
+            }
+            $by[$rid][$wk][] = ['gpid' => $gpid, 'base' => $base, 'bonus' => $extra, 'pts' => $base + $extra, 'beat' => $beat];
+            $count[$rid] = ($count[$rid] ?? 0) + 1;
+        }
+        foreach ($gp['pts'] as $rid => $_) $cur[$rid] = slipstreamTotal($by[$rid], $keep)['score'];
+        $frames[$gpid] = [];
+        foreach ($cur as $rid => $score) $frames[$gpid][$rid] = ['score' => $score, 'gps' => $count[$rid]];
+    }
+
+    $keep = slipstreamWeeksKept(count($weeks));
+    $racers = [];
+    foreach ($by as $rid => $bw) {
+        $t = slipstreamTotal($bw, $keep);
+        $x = ['points' => $t['score'], 'base' => 0.0, 'bonus' => 0.0, 'plain' => slipstreamTotal($bw, $keep, 'base')['score'],
+              'gps' => $count[$rid], 'weeks' => count($bw), 'by_week' => []];
+        foreach ($bw as $wk => $list) {
+            $kept = isset($t['kept'][$wk]);
+            foreach ($list as $i => &$e) {
+                $e['counted'] = $kept && isset($t['counted'][$wk][$i]);
+                if ($e['counted']) { $x['base'] += $e['base']; $x['bonus'] += $e['bonus']; }
+            }
+            unset($e);
+            $x['by_week'][$wk] = ['pts' => $t['weeks'][$wk], 'kept' => $kept, 'list' => $list];
+        }
+        $racers[$rid] = $x;
+    }
+    $now = [];
+    foreach ($racers as $rid => $x) $now[$rid] = $x['points'];
+    return ['racers' => $racers, 'weeks' => $weeks, 'keep' => $keep, 'tables' => $tables, 'table' => $now, 'seed' => $seed, 'frames' => $frames];
+}
+
+/**
+ * Last season's final places, [racer_id => place]: the table for a Slipstream
+ * season's first week. The latest earlier season that has results; from the
+ * placement snapshot when it is archived, worked out live otherwise.
+ */
+function slipstreamSeed(PDO $pdo, string $season_id): array {
+    static $cache = [];
+    if (isset($cache[$season_id])) return $cache[$season_id];
+    $seed = [];
+    try {
+        $st = $pdo->prepare("SELECT season_id, status FROM season_meta WHERE season_id < ? ORDER BY season_id DESC");
+        $st->execute([$season_id]);
+        $has = $pdo->prepare("SELECT 1 FROM results WHERE gpid LIKE ? LIMIT 1");
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $prev) {
+            $has->execute([$prev['season_id'] . '%']);
+            if (!$has->fetchColumn()) continue;
+            if ($prev['status'] === 'archived') {
+                try {
+                    $sp = $pdo->prepare("SELECT racer_id, place FROM season_placements WHERE season_id = ?");
+                    $sp->execute([$prev['season_id']]);
+                    foreach ($sp->fetchAll(PDO::FETCH_ASSOC) as $r) $seed[(int)$r['racer_id']] = (int)$r['place'];
+                } catch (PDOException $e) { /* no snapshot table yet */ }
+            }
+            if (!$seed) $seed = array_map('intval', seasonPlacements($pdo, (string)$prev['season_id'])['place'] ?? []);
+            break;
+        }
+    } catch (Throwable $e) {
+        error_log('slipstream seed: ' . $e->getMessage());
+    }
+    return $cache[$season_id] = $seed;
+}
+
+/** The whole season, once per request and bonus setting (the simulator varies it). */
+function slipstreamSeason(PDO $pdo, string $season_id, array $rules): array {
+    static $cache = [];
+    $k = slipstreamKnobs($rules);
+    $key = $season_id . '|' . $k['bonus'];
+    if (isset($cache[$key])) return $cache[$key];
+    $rows = [];
+    foreach (getSeasonResultsByRacer($pdo, $season_id) as $list) foreach ($list as $r) $rows[] = $r;
+    return $cache[$key] = slipstreamFromRows($rows, slipstreamSeed($pdo, $season_id), $k) + ['knobs' => $k];
+}
+
+/**
+ * The table in force in the week of $date: the frozen one if the league has
+ * raced that week, otherwise the table as it stands (or last season's order
+ * before anyone has raced). ['seed' => bool, 'order' => [rid => value]].
+ */
+function slipstreamTableFor(array $season, string $date): array {
+    $wk = rollCallWeekOf($date);
+    if (isset($season['tables'][$wk])) return $season['tables'][$wk];
+    if (!$season['weeks']) return ['seed' => true, 'order' => $season['seed'] ?? []];
+    return ['seed' => false, 'order' => $season['table']];
+}
+
+/** Racer ids above $racer_id in a table from slipstreamTableFor(): each is worth the bonus to them this week. */
+function slipstreamAbove(array $table, int $racer_id): array {
+    $o = $table['order']; $out = [];
+    foreach ($o as $rid => $v) {
+        if ($rid === $racer_id) continue;
+        $above = $table['seed'] ? (!isset($o[$racer_id]) || $v < $o[$racer_id]) : $v > ($o[$racer_id] ?? 0);
+        if ($above) $out[] = (int)$rid;
+    }
+    return $out;
+}
+
+function calculateSlipstreamScore($pdo, $racer_id, $season_id, $rules) {
+    return slipstreamSeason($pdo, $season_id, (array)$rules)['racers'][(int)$racer_id]['points'] ?? 0;
+}
+
+function breakdownSlipstream($pdo, $racer_id, $season_id, $rules) {
+    $s = slipstreamSeason($pdo, $season_id, (array)$rules);
+    $x = $s['racers'][(int)$racer_id] ?? null;
+    $kept = 0;
+    foreach ($x['by_week'] ?? [] as $w) if ($w['kept']) $kept++;
+    return [
+        'points' => $x['points'] ?? 0, 'base' => $x['base'] ?? 0, 'bonus' => $x['bonus'] ?? 0, 'plain' => $x['plain'] ?? 0,
+        'gps' => $x['gps'] ?? 0, 'weeks' => $x['weeks'] ?? 0, 'weeks_kept' => $kept,
+        'league_weeks' => count($s['weeks']), 'keep' => $s['keep'], 'per_week' => SLIPSTREAM_GPS_PER_WEEK,
+        'bonus_value' => $s['knobs']['bonus'], 'by_week' => $x['by_week'] ?? [],
+    ];
+}
+
+function tooltipSlipstream(array $c, $score): string {
+    if ((int)($c['gps'] ?? 0) === 0) return 'Not raced yet';
+    return sprintf('%s for racers beaten + %s slipstream (+%s for each one who was above you on Monday) · best %d GPs a week, best %d of %d week%s',
+        scoreNum($c['base'] ?? 0), scoreNum($c['bonus'] ?? 0), scoreNum($c['bonus_value'] ?? 1),
+        (int)($c['per_week'] ?? SLIPSTREAM_GPS_PER_WEEK), min((int)($c['keep'] ?? 1), max(1, (int)($c['league_weeks'] ?? 1))),
+        (int)($c['league_weeks'] ?? 1), (int)($c['league_weeks'] ?? 1) === 1 ? '' : 's');
+}
+
+/**
+ * The tie-break figures for a group of racers level on points:
+ * [rid => ['won' => shared GPs finished ahead of the others in the group,
+ *          'lost' => … behind, 'plain' => the score with no bonus]].
+ * Head to head is counted inside the group only, so three level racers are
+ * ordered by how they did against each other.
+ */
+function slipstreamTieFigures(PDO $pdo, string $season_id, array $ids): array {
+    $rules = getSeasonRules($pdo, $season_id);
+    $s = slipstreamSeason($pdo, $season_id, (array)$rules);
+    $out = [];
+    foreach ($ids as $id) $out[(int)$id] = ['won' => 0, 'lost' => 0, 'plain' => $s['racers'][(int)$id]['plain'] ?? 0];
+    foreach (seasonGpGroups($pdo, $season_id) as $rows) {
+        $in = array_intersect_key($rows, $out);
+        if (count($in) < 2) continue;
+        foreach ($in as $a => $ra) foreach ($in as $b => $rb) {
+            if ($a === $b) continue;
+            if ((int)$ra['gp_points'] > (int)$rb['gp_points']) { $out[$a]['won']++; $out[$b]['lost']++; }
+        }
+    }
+    return $out;
+}
+
+/** Points, then the head-to-head record among those level, then the score with no bonus, then name. */
+function sortStandingsSlipstream(array &$standings, $pdo, $season_id) {
+    $groups = [];
+    foreach ($standings as $s) $groups[(string)(float)$s['score']][] = (int)$s['id'];
+    $fig = [];
+    foreach ($groups as $ids) if (count($ids) > 1) $fig += slipstreamTieFigures($pdo, $season_id, $ids);
+    foreach ($standings as &$s) {
+        $f = $fig[(int)$s['id']] ?? ['won' => 0, 'lost' => 0, 'plain' => 0];
+        $s['_ssNet'] = $f['won'] - $f['lost']; $s['_ssPlain'] = $f['plain'];
+    }
+    unset($s);
+    usort($standings, function ($a, $b) {
+        if ($b['score'] != $a['score'])       return $b['score'] <=> $a['score'];
+        if ($b['_ssNet'] !== $a['_ssNet'])    return $b['_ssNet'] <=> $a['_ssNet'];
+        if ($b['_ssPlain'] != $a['_ssPlain']) return $b['_ssPlain'] <=> $a['_ssPlain'];
+        return strcmp($a['name'], $b['name']);
+    });
+}
+
+function tieExplainSlipstream($pdo, $season_id, $rules, $a, $b): string {
+    // Everyone level with these two: the same group the sorter judged them in.
+    $s = slipstreamSeason($pdo, $season_id, (array)getSeasonRules($pdo, $season_id));
+    $ids = [(int)$a['id'], (int)$b['id']];
+    foreach ($s['racers'] as $rid => $x) if ($x['points'] == $a['score'] && !in_array((int)$rid, $ids, true)) $ids[] = (int)$rid;
+    $f = slipstreamTieFigures($pdo, $season_id, $ids);
+    $fa = $f[(int)$a['id']]; $fb = $f[(int)$b['id']];
+    $among = count($ids) > 2 ? ' among the ' . count($ids) . ' level racers' : '';
+    if (($fa['won'] - $fa['lost']) !== ($fb['won'] - $fb['lost'])) {
+        return sprintf('Level on points · %s ahead head to head%s: %d–%d vs %d–%d', $a['name'], $among, $fa['won'], $fa['lost'], $fb['won'], $fb['lost']);
+    }
+    if ($fa['plain'] != $fb['plain']) {
+        return sprintf('Level on points and head to head · %s ahead on points without the bonus: %s vs %s', $a['name'], scoreNum($fa['plain']), scoreNum($fb['plain']));
+    }
+    return 'Level on points, head to head and points without the bonus · ordered alphabetically';
+}
 
 // ============================================================================
 // BLUE SHELL — catch-up multiplier

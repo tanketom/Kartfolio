@@ -36,6 +36,7 @@ $exampleRules = newSeasonDefaults('average_attendance') + [
     'hm_cap'             => 2.0,
     'form_window'        => 8,
     'hn_hearts'          => 3,
+    'ss_bonus'           => 1.0,
     'rc_show'            => 1,
     'rc_beat'            => 3,
     'bg_line_pts'        => 100,
@@ -79,8 +80,8 @@ $groups = [
     ],
     [
         'title' => 'Balance & Form',
-        'blurb' => 'Systems that level the field or track current form instead of season totals — a catch-up multiplier, a median that ignores volume, and a rolling window that forgets the spring.',
-        'keys'  => ['blue_shell', 'median', 'form'],
+        'blurb' => 'Systems that level the field or track current form instead of season totals — a catch-up multiplier, extra points for beating whoever is ahead of you, a median that ignores volume, and a rolling window that forgets the spring.',
+        'keys'  => ['blue_shell', 'slipstream', 'median', 'form'],
     ],
     [
         'title' => 'Team Seasons',

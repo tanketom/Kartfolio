@@ -103,6 +103,53 @@ $tbTight = rollCallBadgeFacts($tbRc, $tbStints, $tbClose, [1 => 'A'], true, '202
 $tbWide  = rollCallBadgeFacts($tbRc, $tbStints, [['id' => 7, 'score' => 20], ['id' => 8, 'score' => 16]], [1 => 'A'], true, '2026-12-01');
 $ok('The Decider: final-week points at least the margin', isset($tbTight[1]['team_decider']) && !isset($tbWide[1]['team_decider']));
 
+// ── Slipstream ──
+echo "slipstream\n";
+$ssRow = fn($rid, $n, $pts, $date) => ['racer_id' => $rid, 'gpid' => sprintf('s09gp%02d', $n), 'gp_points' => $pts, 'race_date' => $date];
+$ssSeed = [1 => 1, 2 => 2, 3 => 3];   // last season: 1 won it; racer 4 is new
+$ssRows = [
+    // Week of Mon 2 Nov: the table is last season's order.
+    $ssRow(1, 1, 50, '2026-11-03'), $ssRow(2, 1, 55, '2026-11-03'), $ssRow(3, 1, 40, '2026-11-03'), $ssRow(4, 1, 40, '2026-11-03'),
+    $ssRow(1, 2, 60, '2026-11-04'), $ssRow(2, 2, 30, '2026-11-04'),
+    $ssRow(1, 3, 60, '2026-11-05'), $ssRow(2, 3, 30, '2026-11-05'),
+    $ssRow(1, 4, 60, '2026-11-06'), $ssRow(2, 4, 30, '2026-11-06'),
+    $ssRow(1, 5, 60, '2026-11-07'), $ssRow(2, 5, 30, '2026-11-07'),
+    // Week of Mon 9 Nov: 1 leads on 4, 2 has 4 too (one GP at 4), 3 and 4 on half a point.
+    $ssRow(3, 6, 50, '2026-11-10'), $ssRow(1, 6, 45, '2026-11-10'),
+    $ssRow(3, 7, 50, '2026-11-11'), $ssRow(1, 7, 45, '2026-11-11'),
+];
+$ss = slipstreamFromRows($ssRows, $ssSeed, ['bonus' => 1.0]);
+$ssGp1 = fn($rid) => $ss['racers'][$rid]['by_week']['2026-11-02']['list'][0];
+$ok('a point per racer beaten, and one more for the racer above you', $ssGp1(2)['base'] == 3 && $ssGp1(2)['bonus'] == 1 && $ssGp1(1)['pts'] == 2);
+$ok('level on GP points is half a point each, no bonus', $ssGp1(3)['pts'] == 0.5 && $ssGp1(4)['pts'] == 0.5);
+$ok('in week one the table is last season: beating someone unplaced earns no bonus', $ssGp1(1)['beat'][4] === false && $ssGp1(2)['beat'][1] === true);
+$ok('only the best ' . SLIPSTREAM_GPS_PER_WEEK . ' GPs of a week count', $ss['racers'][1]['by_week']['2026-11-02']['pts'] == 4.0 && count(array_filter($ss['racers'][1]['by_week']['2026-11-02']['list'], fn($e) => $e['counted'])) === 3, json_encode($ss['racers'][1]['by_week']['2026-11-02']['pts']));
+$ssWk2 = $ss['racers'][3]['by_week']['2026-11-09']['list'];
+$ok('the table is frozen on Monday: both wins over the leader pay the bonus', $ssWk2[0]['pts'] == 2 && $ssWk2[1]['pts'] == 2 && $ss['tables']['2026-11-09']['order'][1] == 4.0);
+$ssShuffled = $ssRows; mt_srand(7); shuffle($ssShuffled);
+$ok('the order results are entered in changes nothing', array_map(fn($x) => $x['points'], slipstreamFromRows($ssShuffled, $ssSeed, ['bonus' => 1.0])['racers']) == array_map(fn($x) => $x['points'], $ss['racers']));
+$ok('three quarters of the weeks count: 1 of 1, 3 of 4, 6 of 8, 10 of 13', [slipstreamWeeksKept(1), slipstreamWeeksKept(4), slipstreamWeeksKept(8), slipstreamWeeksKept(13)] === [1, 3, 6, 10]);
+$ssLong = [];
+foreach ([[1, 60, 20], [2, 60, 20], [3, 60, 20], [4, 20, 60]] as $w => [$wkNo, $a, $b]) { $ssLong[] = $ssRow(1, $w + 1, $a, date('Y-m-d', strtotime('2026-11-03 +' . ($w * 7) . ' days'))); $ssLong[] = $ssRow(2, $w + 1, $b, date('Y-m-d', strtotime('2026-11-03 +' . ($w * 7) . ' days'))); }
+$ssL = slipstreamFromRows($ssLong, [], ['bonus' => 0.0]);
+$ok('the weakest week is dropped once there are four', $ssL['keep'] === 3 && $ssL['racers'][1]['points'] == 3.0 && $ssL['racers'][1]['by_week']['2026-11-23']['kept'] === false && $ssL['racers'][2]['points'] == 1.0);
+$ok('with no bonus the score is the plain score', !array_filter($ssL['racers'], fn($x) => $x['points'] != $x['plain']));
+$ok('the last replay frame is the final table', !array_filter(array_keys($ss['racers']), fn($rid) => end($ss['frames'])[$rid]['score'] != $ss['racers'][$rid]['points']));
+require_once __DIR__ . '/../private/includes/leaderboard.php';
+$ssRules = getSeasonRules($pdo, 's05');
+$ssLive = slipstreamSeason($pdo, 's05', (array)$ssRules);
+$ssBoard = leaderboardRows($pdo, 's05', 0);
+$ok('the standings read the engine (fixture s05, ' . count($ssBoard) . ' racers)', $ssBoard && !array_filter($ssBoard, fn($r) => abs((float)$r['score'] - (float)($ssLive['racers'][(int)$r['id']]['points'] ?? 0)) > 1e-9));
+$ssIds = array_slice(array_keys($ssLive['racers']), 0, 2);
+$ssFig = slipstreamTieFigures($pdo, 's05', $ssIds);
+$ssTie = [['id' => $ssIds[0], 'name' => 'A', 'score' => 10.0], ['id' => $ssIds[1], 'name' => 'B', 'score' => 10.0]];
+sortStandingsSlipstream($ssTie, $pdo, 's05');
+$ssNet = fn($id) => $ssFig[$id]['won'] - $ssFig[$id]['lost'];
+$ssWant = $ssNet($ssIds[0]) !== $ssNet($ssIds[1]) ? ($ssNet($ssIds[0]) > $ssNet($ssIds[1]) ? $ssIds[0] : $ssIds[1]) : ($ssFig[$ssIds[0]]['plain'] != $ssFig[$ssIds[1]]['plain'] ? ($ssFig[$ssIds[0]]['plain'] > $ssFig[$ssIds[1]]['plain'] ? $ssIds[0] : $ssIds[1]) : $ssIds[0]);
+$ok('level on points: head to head decides, then points without the bonus', $ssTie[0]['id'] === $ssWant && $ssFig[$ssIds[0]]['won'] === $ssFig[$ssIds[1]]['lost']);
+$ok('the tie is explained in words', str_starts_with(tieExplainSlipstream($pdo, 's05', $ssRules, $ssTie[0], $ssTie[1]), 'Level on points'));
+$ok('the bonus setting is clamped to 0–5', slipstreamKnobs(['ss_bonus' => 99])['bonus'] === 5.0 && slipstreamKnobs(['ss_bonus' => -1])['bonus'] === 0.0 && slipstreamKnobs([])['bonus'] === 1.0);
+
 echo "omkredits\n";
 // A require behind a try/catch fails silently, so a wrong path never shows up as a broken page.
 $badRequires = [];
@@ -436,7 +483,7 @@ echo "pages\n";
 $pages = [];
 foreach (glob("$root/public_html/*.php") as $f) $pages[basename($f, '.php')] = [];
 unset($pages['login'], $pages['logout']);
-$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
+$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
 $racerIds = $pdo->query("SELECT id FROM racers ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
 $renderer = tempnam(sys_get_temp_dir(), 'render'); file_put_contents($renderer, '<?php
 // Renders one page from the CLI. A page may exit() (a redirect, a "not found"),

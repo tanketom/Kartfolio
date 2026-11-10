@@ -161,7 +161,9 @@ CREATE TABLE IF NOT EXISTS season_meta (
     hn_heart_cost INTEGER DEFAULT 25,
     rc_show INTEGER DEFAULT 1,
     rc_beat INTEGER DEFAULT 3,
-    rc_swap INTEGER DEFAULT 1
+    rc_swap INTEGER DEFAULT 1,
+    -- Slipstream: extra points for beating a racer who was above you on Monday
+    ss_bonus FLOAT DEFAULT 1.0
 );
 
 -- The Real Monster Was Yourself: soul-coin purchases

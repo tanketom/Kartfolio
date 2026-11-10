@@ -198,6 +198,17 @@ foreach ($racers as $racer) {
         $entry['mh_level'] = $mh['level'] ?? null;
     }
 
+    if ($scoringSystem === 'slipstream') {
+        // Week by week: the table is frozen on Monday and only the best GPs of a week count.
+        $entry['slipstream'] = breakdownSlipstream($pdo, $rid, $seasonId, $rules);
+        if (($rules['status'] ?? '') !== 'archived') {
+            $ssNames = racerNamesMap($pdo);
+            $ssTable = slipstreamTableFor(slipstreamSeason($pdo, $seasonId, (array)$rules), date('Y-m-d'));
+            $entry['slipstream']['above'] = array_values(array_filter(array_map(fn($id) => $ssNames[$id] ?? null, slipstreamAbove($ssTable, (int)$rid))));
+            sort($entry['slipstream']['above']);
+        }
+    }
+
     if ($scoringSystem === 'roll_call') {
         // Week by week, because the week is what scores here, not the GP.
         $entry['roll_call'] = breakdownRollCall($pdo, $rid, $seasonId, $rules);
@@ -562,6 +573,26 @@ $minThreshold = (int)($rules['min_races_threshold'] ?? 3);
                         <span class="scr-gp-cup"><?= htmlspecialchars($gpid) ?></span>
                         <span class="scr-gp-pts"><?= $b['ladder'] ?></span>
                         <span class="scr-gp-label"><?= $b['over'] ? 'over by ' . scoreNum($b['gap']) : ($b['rank'] === 1 ? 'on the nose' : ordinal($b['rank']) . ' · ' . scoreNum($b['gap']) . ' under') ?></span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php elseif ($scoringSystem === 'slipstream' && isset($rb['slipstream'])): $ss = $rb['slipstream']; ?>
+            <div class="scr-summary">
+                <strong><?= htmlspecialchars(scoreNum($ss['base'])) ?></strong> for racers beaten + <strong><?= htmlspecialchars(scoreNum($ss['bonus'])) ?></strong> slipstream
+                &middot; best <?= (int)$ss['per_week'] ?> GPs a week, best <?= min((int)$ss['keep'], max(1, (int)$ss['league_weeks'])) ?> of <?= (int)$ss['league_weeks'] ?> week<?= (int)$ss['league_weeks'] === 1 ? '' : 's' ?>
+                <?php if (isset($ss['above'])): ?>
+                    &middot; <?= $ss['above'] ? 'Worth +' . htmlspecialchars(scoreNum($ss['bonus_value'])) . ' to you this week: <strong>' . htmlspecialchars(implode(', ', $ss['above'])) . '</strong>' : 'Nobody is above you this week' ?>
+                <?php endif; ?>
+            </div>
+            <div class="scr-gp-grid">
+                <?php foreach ($ss['by_week'] as $wk => $w):
+                    $n = count($w['list']); $cb = 0; $cx = 0; $used = 0;
+                    foreach ($w['list'] as $e) if ($e['counted']) { $cb += $e['base']; $cx += $e['bonus']; $used++; }
+                ?>
+                    <div class="scr-gp-chip <?= $w['kept'] ? 'scr-counted' : 'scr-dropped' ?>" title="<?= $n ?> GP<?= $n === 1 ? '' : 's' ?> raced<?= $w['kept'] ? ', best ' . $used . ' counted: ' . scoreNum($cb) . ' for racers beaten + ' . scoreNum($cx) . ' slipstream' : '. One of your weaker weeks, so it does not count' ?>">
+                        <span class="scr-gp-cup">Week of <?= date('j M', strtotime($wk)) ?></span>
+                        <span class="scr-gp-pts"><?= htmlspecialchars(scoreNum($w['pts'])) ?></span>
+                        <?php if (!$w['kept']): ?><span class="scr-gp-label">dropped</span><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             </div>
