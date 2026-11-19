@@ -240,7 +240,15 @@ $liveFormatLabels = [
         </div>
     </header>
 
-    <?php if ($sysBanner = scoringSystemBanner($pdo, $seasonId)): ?>
+<?php
+    // The league's birthday: the anniversary of its first race (anniversary.php).
+    // ?anniversary=1 shows it on any day, to check it before the day. On the day
+    // it is the page's only announcement: the season's banner waits until tomorrow.
+    require_once __DIR__ . '/../private/includes/anniversary.php';
+    $annN = $isCurrentSeason ? leagueAnniversaryToday($pdo, isset($_GET['anniversary'])) : null;
+    $anniv = $annN ? leagueAnniversaryFacts($pdo, $annN) : null;
+?>
+    <?php if (!$anniv && ($sysBanner = scoringSystemBanner($pdo, $seasonId))): ?>
     <a class="system-banner" href="<?= htmlspecialchars($sysBanner['link'] ?? '#') ?>">
         <span class="system-banner-icon"><?= htmlspecialchars($sysBanner['icon']) ?></span>
         <span class="system-banner-body"><strong><?= htmlspecialchars($sysBanner['title']) ?></strong><span><?= htmlspecialchars($sysBanner['text']) ?></span></span>
@@ -248,11 +256,6 @@ $liveFormatLabels = [
     <?php endif; ?>
 
 <?php
-    // The league's birthday: the anniversary of its first race (anniversary.php).
-    // ?anniversary=1 shows it on any day, to check it before the day.
-    require_once __DIR__ . '/../private/includes/anniversary.php';
-    $annN = $isCurrentSeason ? leagueAnniversaryToday($pdo, isset($_GET['anniversary'])) : null;
-    $anniv = $annN ? leagueAnniversaryFacts($pdo, $annN) : null;
     if ($anniv):
         $annGp = $anniv['gp'];
         $annNames = array_column($annGp['rows'], 0);

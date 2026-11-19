@@ -50,8 +50,10 @@ if ($anniv && ($annPreview || (!$signPanel && !$isTerritory) || (int)date('i') %
     $ttMap = null;
 }
 $leaderboard = array_slice($standings, 0, ($isTerritory || $signPanel) ? 5 : 10);
+// The season's banner, except while the birthday panel is up: on the day that is the news.
+$sysBanner = $signPanel === 'anniversary' ? null : scoringSystemBanner($pdo, $seasonId);
 // The team and birthday panels leave room for four rows, or three while a banner is up.
-if (in_array($signPanel, ['teams', 'anniversary'], true)) $leaderboard = array_slice($standings, 0, scoringSystemBanner($pdo, $seasonId) ? 3 : 4);
+if (in_array($signPanel, ['teams', 'anniversary'], true)) $leaderboard = array_slice($standings, 0, $sysBanner ? 3 : 4);
 $racerColour = territoryRacerColors(array_column($standings, 'id'));
 $names = racerNamesMap($pdo);
 
@@ -204,7 +206,7 @@ while($row = $newsStmt->fetch()) {
 
         <?php /* The season's own announcement (Haunted: the last one standing) —
                  the same scoringSystemBanner() the homepage prints. */
-              if ($sysBanner = scoringSystemBanner($pdo, $seasonId)): ?>
+              if ($sysBanner): ?>
         <section class="sign-crown">
             <span class="sign-crown-icon"><?= htmlspecialchars($sysBanner['icon']) ?></span>
             <div class="sign-crown-body">
