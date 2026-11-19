@@ -272,10 +272,7 @@ $liveFormatLabels = [
                 <div><strong><?= number_format($anniv['racers']) ?></strong><span>Racers</span></div>
             </div>
             <?php if ($anniv['busiest']): ?><p class="anniv-note">Busiest this year: <?= htmlspecialchars($anniv['busiest'][0]) ?>, <?= (int)$anniv['busiest'][1] ?> GPs.<?php if ($anniv['still']): ?> Still racing from night one: <?= htmlspecialchars(implode(', ', $anniv['still'])) ?>.<?php endif; ?></p><?php endif; ?>
-            <p class="anniv-links">
-                <?php if (moduleEnabled($pdo, 'wrapped')): ?><a href="/wrapped">Your year in Wrapped →</a><?php endif; ?>
-                <a href="/new-here">New here? →</a>
-            </p>
+            <?php if (moduleEnabled($pdo, 'wrapped')): ?><p class="anniv-links"><a href="/wrapped">Your year in Wrapped →</a></p><?php endif; ?>
         </div>
     </section>
     <?php endif; ?>
