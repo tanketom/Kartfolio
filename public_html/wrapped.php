@@ -4,10 +4,12 @@
  * deck (15 slides) ending in a downloadable summary card.
  *
  * Access:
- *   /wrapped            → ADMIN ONLY (preview index / roster grid).
+ *   /wrapped            → the roster grid, public while Wrapped is open (the
+ *                         homepage birthday card links here); admins any time.
  *   /wrapped/<racerId>  → public from the anniversary of the league's first race
  *                         for six weeks (admins preview any time). Linked from
  *                         the top of the racer profile while it is open.
+ *   Both show the "unlocks on …" page to everyone else.
  *                         ?year=YYYY overrides the year.
  *
  * A "year" runs anniversary to anniversary of the league's first race (filters on
@@ -65,20 +67,24 @@ function wrappedYearData($pdo, $year) {
 
 $leagueName = getSetting($pdo, 'league_name', 'Kartfolio') ?? 'Kartfolio';
 
+$gateOpen  = $isOpen || $isAdmin;
+$isPreview = $gateOpen && !$isOpen;
+$nextOpening = wrappedNextOpening(wrappedFirstRace($pdo), date('Y-m-d'));
+$nextOpeningText = $nextOpening ? date('j F', strtotime($nextOpening)) : 'soon';
+
 // ============================================================================
-// ROSTER GRID  (/wrapped) — ADMIN ONLY
+// ROSTER GRID  (/wrapped) — public while open, admin preview any time
 // ============================================================================
-if ($racerId === 0) {
-    require_admin(); // redirects non-admins to /login
+if ($racerId === 0 && $gateOpen) {
     $roster = wrappedYearData($pdo, $year);
-    $pageTitle = "$yearLabel Wrapped — Admin index";
+    $pageTitle = "$yearLabel Wrapped";
     $extraCss  = '<link rel="stylesheet" href="/assets/css/pages.css">';
     include __DIR__ . '/../private/templates/header.php';
     ?>
     <div class="stats-container">
         <header class="page-header">
             <h1 class="page-title">🎁 <?= htmlspecialchars($yearLabel) ?> Wrapped</h1>
-            <p class="page-subtitle">ADMIN INDEX · <?= htmlspecialchars(mb_strtoupper($period['range'])) ?> · CARDS GO PUBLIC ON THE ANNIVERSARY<?= $isOpen ? ' · LIVE NOW' : ' · (preview)' ?></p>
+            <p class="page-subtitle"><?= htmlspecialchars(mb_strtoupper($period['range'])) ?> · <?= $isOpen ? 'PICK YOUR NAME' : 'ADMIN PREVIEW · PUBLIC FROM ' . htmlspecialchars(mb_strtoupper($nextOpeningText)) ?></p>
         </header>
         <?php if (empty($roster)): ?>
             <div style="text-align:center;padding:50px;color:#888;"><p>No GPs raced in <?= htmlspecialchars($period['range']) ?>.</p></div>
@@ -111,12 +117,8 @@ if ($racerId === 0) {
 
 // ============================================================================
 // INDIVIDUAL CARD  (/wrapped/<id>) — public from the anniversary, admin preview anytime
+// (and the "unlocks on" page for /wrapped itself while it is closed)
 // ============================================================================
-$gateOpen  = $isOpen || $isAdmin;
-$isPreview = $gateOpen && !$isOpen;
-$nextOpening = wrappedNextOpening(wrappedFirstRace($pdo), date('Y-m-d'));
-$nextOpeningText = $nextOpening ? date('j F', strtotime($nextOpening)) : 'soon';
-
 if (!$gateOpen) {
     $pageTitle = "Wrapped — Coming on $nextOpeningText";
     $extraCss  = '<link rel="stylesheet" href="/assets/css/pages.css">';
