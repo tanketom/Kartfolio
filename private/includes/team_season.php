@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/gp_logic.php';
 require_once __DIR__ . '/elo_engine.php';
+require_once __DIR__ . '/settings.php';      // getSetting(): the swap-checked marker
 
 /** Colours for teams the draw creates. The teams choose their own later. */
 const TEAM_SEASON_COLOURS = ['#e60012', '#0a84ff', '#2fb344', '#ffb400', '#9b59b6', '#00a3a3'];
@@ -182,10 +183,12 @@ function teamSeasonFreshRows(PDO $pdo, string $season_id): array {
 /**
  * Bring a team season up to date with the results: the halfway swap if it is
  * due, then a team for anyone who has raced without one. Called after every
- * saved GP and safe to call any time: it only ever does what has not been done.
+ * saved GP, on the first look at the teams once the swap date has come
+ * (teamSeasonSwapIfDue), and from Admin → Teams; safe to call any time: it only
+ * ever does what has not been done.
  * Returns ['swapped' => [names], 'joined' => [names]]; a no-op off a team season.
  */
-function teamSeasonSync(PDO $pdo, string $season_id): array {
+function teamSeasonSync(PDO $pdo, string $season_id, ?string $today = null): array {
     $done = ['swapped' => [], 'joined' => []];
     if (!isTeamSeason($pdo, $season_id)) return $done;
     $teams = getTeamConfig($pdo, $season_id);
@@ -200,7 +203,7 @@ function teamSeasonSync(PDO $pdo, string $season_id): array {
 
     $pdo->beginTransaction();
     try {
-        $done['swapped'] = teamSeasonApplySwap($pdo, $season_id, $rules, $rows, $career, $k, $start);
+        $done['swapped'] = teamSeasonApplySwap($pdo, $season_id, $rules, $rows, $career, $k, $start, $today ?? date('Y-m-d'));
         $done['joined']  = teamSeasonApplyJoins($pdo, $season_id, $rows, $career, $k, $start);
         $pdo->commit();
     } catch (Throwable $e) {
@@ -240,11 +243,14 @@ function teamSeasonPickSwap(array $present, array $racerWeeks, array $names): ?a
     return [$giver, $most, $taker, $least];
 }
 
-function teamSeasonApplySwap(PDO $pdo, string $season_id, array $rules, array $rows, array $career, array $k, string $start): array {
+function teamSeasonApplySwap(PDO $pdo, string $season_id, array $rules, array $rows, array $career, array $k, string $start, string $today): array {
     $date = rollCallSwapDate($rules);
     if ($date === null) return [];
-    $latest = max(array_map(fn($r) => substr((string)$r['race_date'], 0, 10), $rows));
-    if ($latest < $date) return [];
+    // Due on the swap date itself. It used to wait for the first GP saved on or
+    // after it, so a quiet Monday left the teams as they were and nothing said why
+    // (s07, 23 Nov 2026). Presence is counted before the date either way, so the
+    // pick is the same whenever it is made.
+    if ($today < $date) return [];
     if (rollCallSwapMoves($pdo, $season_id)) return [];   // done once, for good
 
     // Presence is counted up to the swap, not up to whenever it got noticed.
@@ -267,6 +273,33 @@ function teamSeasonApplySwap(PDO $pdo, string $season_id, array $rules, array $r
     teamSeasonPlace($pdo, $season_id, $taker, $from, $date, 'swap');
     $names = racerNamesMap($pdo);
     return [$names[$giver] ?? '?', $names[$taker] ?? '?'];
+}
+
+/**
+ * The halfway swap on the day it is due, without waiting for someone to race:
+ * the pages that show the teams call this, and the first look on or after the
+ * swap date makes it. Costs nothing before the date or once it is done; a swap
+ * that found nothing to do (level teams) is noted so it is not tried again on
+ * every request. Never throws: a page showing the teams must not die of it.
+ */
+function teamSeasonSwapIfDue(PDO $pdo, string $season_id, ?string $today = null): void {
+    static $tried = [];
+    if (isset($tried[$season_id])) return;
+    $tried[$season_id] = true;
+    try {
+        if (!isTeamSeason($pdo, $season_id)) return;
+        $rules = getSeasonRules($pdo, $season_id);
+        if (($rules['status'] ?? '') === 'archived') return;
+        $date = rollCallSwapDate($rules);
+        $today ??= date('Y-m-d');
+        if ($date === null || $today < $date) return;
+        $mark = 'team_swap_checked_' . $season_id;
+        if (getSetting($pdo, $mark) === $date || rollCallSwapMoves($pdo, $season_id)) return;
+        teamSeasonSync($pdo, $season_id, $today);
+        if (!rollCallSwapMoves($pdo, $season_id)) updateSetting($pdo, $mark, $date);
+    } catch (Throwable $e) {
+        error_log('team swap: ' . $e->getMessage());
+    }
 }
 
 /**

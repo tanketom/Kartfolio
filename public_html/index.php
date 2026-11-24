@@ -16,6 +16,9 @@ $ogSeasonName = trim((string)(getSeasonRules($pdo, $ogSeason)['season_name'] ?? 
 $ogTitle = getSetting($pdo, 'league_name', 'Kartfolio') . ' · ' . ($ogSeasonName !== '' ? $ogSeasonName : strtoupper($ogSeason));
 $ogBits = [];
 if (isTeamSeason($pdo, $ogSeason)) {
+    // The halfway swap is made on its date by the first page that shows the teams.
+    require_once __DIR__ . '/../private/includes/team_season.php';
+    teamSeasonSwapIfDue($pdo, $ogSeason);
     foreach (getTeamStandings($pdo, $ogSeason) as $t) $ogBits[] = "{$t['rank']}. {$t['name']} {$t['score']}";
 }
 if (!$ogBits) {

@@ -17,6 +17,8 @@ requireModule($pdo, 'teams');   // Admin → Modules
 require_once __DIR__ . '/../private/includes/gp_logic.php';
 
 $seasonId  = $_GET['season'] ?? getCurrentSeasonNumber();
+require_once __DIR__ . '/../private/includes/team_season.php';
+teamSeasonSwapIfDue($pdo, $seasonId);   // the halfway swap, on its date
 $standings = getTeamStandings($pdo, $seasonId);
 $bestN     = teamBestN($pdo, $seasonId);
 $teamSeason = isTeamSeason($pdo, $seasonId);

@@ -12,6 +12,10 @@ require_once __DIR__ . '/../private/includes/settings.php';
 require_once __DIR__ . '/../private/includes/assets.php';
 
 $seasonId = getCurrentSeasonNumber();
+if (isTeamSeason($pdo, $seasonId)) {
+    require_once __DIR__ . '/../private/includes/team_season.php';
+    teamSeasonSwapIfDue($pdo, $seasonId);   // the halfway swap, on its date, before anything reads the rosters
+}
 $leagueName = getSetting($pdo, 'league_name', 'Kartfolio League');
 $seasonTag = strtoupper($seasonId);
 

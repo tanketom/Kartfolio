@@ -49,6 +49,22 @@ $ok('points stay with the team that earned them', $rcTotals[7]['score'] === 3 &&
 $ok('a week before the first stint goes to the first team', rollCallTeamInWeek($rcStints[2], '2026-11-02') === 8);
 $rcPick = teamSeasonPickSwap([7 => 20, 8 => 9, 9 => 12], [7 => [1 => 9, 2 => 7, 3 => 4], 8 => [4 => 9, 5 => 0], 9 => [6 => 12]], [1 => 'A', 2 => 'B', 3 => 'C', 4 => 'D', 5 => 'E', 6 => 'F']);
 $ok("the swap: most-present team's second, least-present team's last", $rcPick === [2, 7, 5, 8]);
+// The swap is due on its date, with or without racing that day: a quiet Monday left
+// s07's teams as they were. Run on a copy of the fixture in a process of its own,
+// because the season caches are per request.
+$swapDb = tempnam(sys_get_temp_dir(), 'swap') . '.db';
+$pdo->exec("VACUUM INTO " . $pdo->quote($swapDb));
+$swapCopy = new PDO('sqlite:' . $swapDb);
+$swapCopy->exec("UPDATE season_meta SET status = 'active', end_date = date(start_date, '+200 days') WHERE season_id = 's04'");
+$swapCopy->exec("DELETE FROM team_stints WHERE season_id = 's04' AND reason = 'swap'");
+$swapDate = rollCallSwapDate(['start_date' => $swapCopy->query("SELECT start_date FROM season_meta WHERE season_id = 's04'")->fetchColumn(), 'end_date' => $swapCopy->query("SELECT end_date FROM season_meta WHERE season_id = 's04'")->fetchColumn()]);
+$swapLast = $swapCopy->query("SELECT MAX(date(race_date)) FROM results WHERE gpid LIKE 's04%'")->fetchColumn();
+$swapCopy = null;
+$swapRun = fn(string $day) => trim((string)shell_exec('KARTFOLIO_DB=' . escapeshellarg($swapDb) . ' KARTFOLIO_CONFIG=' . escapeshellarg(getenv('KARTFOLIO_CONFIG') ?: '/nonexistent') . ' ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('require "' . $root . '/private/includes/db.php"; require_once "' . $root . '/private/includes/team_season.php"; teamSeasonSwapIfDue($pdo, "s04", $argv[1]); echo count(rollCallSwapMoves($pdo, "s04"));') . ' ' . escapeshellarg($day) . ' 2>&1'));
+$swapBefore = $swapRun(date('Y-m-d', strtotime($swapDate . ' -1 day')));
+$swapOn = $swapRun($swapDate);
+@unlink($swapDb);
+$ok("the halfway swap is made on its date even when nobody has raced since (last GP $swapLast, swap $swapDate)", $swapLast < $swapDate && $swapBefore === '0' && $swapOn === '2', "before: $swapBefore, on the day: $swapOn");
 $ok('no swap between level teams', teamSeasonPickSwap([7 => 5, 8 => 5], [7 => [1 => 5], 8 => [2 => 5]], []) === null);
 $rcTable = getTeamStandings($pdo, 's04');
 $rcSum = 0; foreach (rollCallSeason($pdo, 's04', getSeasonRules($pdo, 's04'))['racers'] as $x) $rcSum += $x['points'];

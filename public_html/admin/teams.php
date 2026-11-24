@@ -217,7 +217,7 @@ include __DIR__ . '/../../private/templates/header.php';
             <?php if ($swapMoves): ?>
                 Halfway swap done: <?= htmlspecialchars(implode(' · ', array_map(fn($m) => $m['racer'] . ' → ' . $m['team'], $swapMoves))) ?>.
             <?php elseif ($swapDate): ?>
-                Halfway swap: <?= date('l j F', strtotime($swapDate)) ?>, applied by the first GP saved on or after it.
+                Halfway swap: <?= date('l j F', strtotime($swapDate)) ?>, made on that day by the first visit to the teams, the homepage or the Lounge sign<?= date('Y-m-d') >= $swapDate ? '. The teams were level then, so nobody moved' : '' ?>.
             <?php else: ?>
                 No halfway swap: it is off, or the season has no start and end dates.
             <?php endif; ?>

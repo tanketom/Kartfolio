@@ -1018,7 +1018,14 @@ Cross-reference if you find half-implemented work:
   `rollCallTeamTotals`); the writes are in `team_season.php` (`teamSeasonDraw` from
   pots of last season's most active racers, `teamSeasonSync` after every saved GP:
   the halfway swap on the Monday nearest the midpoint, then anyone unassigned
-  joins the team with the fewest racers who have raced). **`team_members` is the
+  joins the team with the fewest racers who have raced). **The swap is due on its
+  date, not on the first GP after it**: it used to wait for a saved GP, so s07's
+  quiet Monday (23 Nov 2026) left the teams unchanged with nothing saying why.
+  `teamSeasonSwapIfDue()` makes it on the first view of the homepage, /teams or the
+  Lounge sign on or after the date (before anything reads the rosters); presence is
+  counted before the date, so the pick is the same whenever it is made. A swap that
+  finds the teams level is noted in the `team_swap_checked_<season>` setting so it is
+  not retried on every request. **`team_members` is the
   current roster and `team_stints` is the history**: points stay with the team
   that earned them, so anything summing team points must go through stints.
   Membership is stored, not replayed, so correcting an old result cannot move
