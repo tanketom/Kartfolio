@@ -1243,30 +1243,46 @@ Cross-reference if you find half-implemented work:
   night above your number"; the user chose best 4 + one present because the regulars would be
   away. The check suite's counter-bribe test was measuring an absolute OMK balance and broke
   once the fixture's running season had weeks after the OMK epoch; it measures the change now
+- **Push notifications** — `private/includes/webpush.php`, plain PHP + openssl + curl, no
+  Composer. VAPID (ES256 JWT) with the site key pair in the gitignored config.php
+  (`vapid_public`, `vapid_private`: raw P-256 point and scalar, base64url; `vapid_subject`),
+  made ON THE HOST with `php bin/vapid_keys.php --subject=https://…` (refuses to replace an
+  existing pair without `--force`: new keys orphan every subscription). Payload encryption is
+  RFC 8291 aes128gcm, one record; `pushEncrypt()` takes the salt and server key as parameters
+  so check.php reproduces the RFC's worked example byte for byte. `/notifications` is the
+  opt-in (the browser prompts only after a tap; on an iPhone only in the home-screen app,
+  iOS 16.4+, and the page says so in Safari); `/api/push` subscribes, unsubscribes and sends
+  a test (POST + CSRF + `throttleAllow('push')`; naming a racer needs their profile code).
+  **Only push-service hosts are accepted** (`pushEndpointAllowed`), because the server POSTs
+  to the endpoint and an arbitrary URL would be an SSRF. `public_html/sw.js` is push-only:
+  no fetch handler, no cache. Triggers: a saved GP (`pushAfterGpSaved`, from add_result; a
+  linked racer's copy says where they finished) plus any Secret Santa present that GP sealed,
+  and a broadcast's first publication (`pushAfterPublish`, from the News desk's publish/pin
+  of a DRAFT, and from the two APIs that publish straight away; `recap_archive.pushed_at`
+  makes it once, and the migration marks everything published before it as announced so
+  pinning an old story never pushes). Sending runs after the response via `pushLater()`
+  (`fastcgi_finish_request`). A 404/410 deletes the subscription. Tested against the real FCM
+  and Mozilla services with made-up subscriptions (both answered "unknown subscription", not a
+  signature or encryption error); delivery to a real phone is the user's test
+- **Profile-code slips** — `/admin/code-slips`: issue codes to every active racer without one
+  (or reissue chosen ones) and print them as slips with a QR code to `/secret-santa` in a
+  Secret Santa season, else the racer's edit-profile page. The codes exist only in that POST
+  response; the QR carries the page address, never the code
+- **Slipstream and Secret Santa badges** — `slipstreamBadgeFacts()` (gp_logic.php) and
+  `santaBadgeFacts()` (secret_santa.php), merged into `badgeSeasonContext()['seasonFacts']`
+  and emitted before the racing gate. Slipstream: 🪝 Tow (beat the Monday leader 3+ times),
+  🧲 Marked (led the Monday table 3+ weeks; the seeded first week does not count), 🚛 Full Tow
+  (15+ in a week), and once the season is over 🛻 Tow Truck (gave away the most bonuses) and
+  🏎️ Late Braker (first raced after halfway, finished top 3). Secret Santa: ⛄ Home for
+  Christmas (raced 24–26 Dec), 🥂 Auld Lang Syne (31 Dec / 1 Jan), 🔔 Christmas Eve (opened it
+  on the 24th), once over 🍪 Milk and Cookies (present beat your own best GP) and 🎄 Left Under
+  the Tree (never opened), and once ARCHIVED 🎅 Most Generous Santa and 🦌 Made It Count. The
+  giving badges wait for archive because a badge is public and would give the draw away
+- **Guest racers were proposed and dropped** by the user (14 Dec 2026): guests stay ordinary
+  racers. If it comes back, a separate `guest_results` table keeps every existing results
+  query (234 of them) blind to guests without touching them
 
 ## Parked work — pick up from here
-
-### Push notifications for the home-screen app
-
-Decided 2026-11-09, not started. Web Push to the installed app (`/manifest.webmanifest`
-already exists; iPhone needs iOS 16.4+ and the app added to the home screen, Android
-works in Chrome too). **First triggers: a new GP saved, and a new broadcast published**
-(on publish in `/admin/news`, never on draft). More can follow later (badge earned,
-fantasy deadline, OMK events, a commissioner announcement), each a per-person toggle.
-
-Shape agreed:
-- A push-only service worker: no fetch handler, no caching. The "no offline copy, it
-  would show last week's table on race night" decision stands.
-- Opt-in by a tap (browsers only prompt after one), on the racer profile behind the
-  profile code like the Exchange, so a GP notification can be about that racer.
-  Anonymous league-wide subscriptions are fine for broadcasts.
-- `push_subscriptions` table (endpoint, keys, racer_id nullable, topics, created,
-  last_ok); delete on a 404/410 from the push service.
-- Sending in plain PHP, no Composer: aes128gcm payload encryption (RFC 8291) plus a
-  VAPID JWT (ES256) with openssl. About 200 lines; test against FCM and Apple's push
-  service. Send after the response is flushed so saving a GP never waits on it.
-- VAPID key pair in the gitignored `config.php`, set via `bin/set_api_key.php`. The
-  push services' hosts are outbound only, so the CSP does not change.
 
 ### Results-screen scanner (photo → add-result form)
 

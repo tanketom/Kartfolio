@@ -6563,3 +6563,15 @@ th.rotate > div {
 .santa-profile--open { border-left-color: #2f9e57; }
 .santa-profile-box { font-size: 2.4rem; min-width: 3.2rem; text-align: center; font-family: var(--font-display); color: #1f7a3a; font-weight: 700; }
 .santa-profile-text strong { display: block; }
+
+/* Notifications (/notifications) */
+.push-form fieldset { border: 1px solid var(--gray-200); border-radius: 10px; padding: 10px 14px 12px; margin: 0 0 14px; display: grid; gap: 8px; }
+.push-form legend { font-weight: 700; padding: 0 6px; }
+.push-form label { display: flex; gap: 8px; align-items: center; }
+.push-form select, .push-form input[type=text] { max-width: 320px; }
+.push-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.push-status { min-height: 1.4em; margin: 10px 0 0; font-weight: 600; color: #1f7a3a; }
+.push-status.is-bad { color: #b3121f; }
+.push-small { margin: 0; font-size: 0.85rem; color: var(--gray-600); }
+.push-ios { background: #fff8e1; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; line-height: 1.5; }
+.push-buttons [hidden] { display: none !important; }

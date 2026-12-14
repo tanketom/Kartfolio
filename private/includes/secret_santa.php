@@ -334,6 +334,48 @@ function santaGiverView(PDO $pdo, string $season_id, int $giver): ?array {
     return ['giftee' => $giftee, 'value' => santaPresentValue($points, $base['per'][$giver] ?? null, (float)$base['league']), 'sealed' => false, 'opened' => false];
 }
 
+// ── Badges ───────────────────────────────────────────────────────────────
+
+/**
+ * The Secret Santa badges for one season: [rid => [catalogue key => true]], or
+ * [] off a Secret Santa season. The dates land as soon as they happen; Milk and
+ * Cookies and Left Under the Tree wait for the season to end; the two about
+ * GIVING wait until it is archived, because a badge on a profile is public and
+ * would give the draw away.
+ */
+function santaBadgeFacts(PDO $pdo, string $season_id, ?string $today = null): array {
+    $rules = getSeasonRules($pdo, $season_id);
+    if (($rules['scoring_system'] ?? '') !== 'secret_santa') return [];
+    $over = santaSeasonOver($rules, $today);
+    $presents = santaPresents($pdo, $season_id);
+    $out = []; $top = [];
+    foreach (getSeasonResultsByRacer($pdo, $season_id) as $rid => $rows) {
+        foreach ($rows as $r) {
+            $md = substr((string)$r['race_date'], 5, 5);
+            if (in_array($md, ['12-24', '12-25', '12-26'], true)) $out[$rid]['santa_home'] = true;
+            if (in_array($md, ['12-31', '01-01'], true)) $out[$rid]['santa_new_year'] = true;
+            $top[$rid] = max($top[$rid] ?? 0, (int)$r['gp_points']);
+        }
+    }
+    foreach ($presents as $rid => $p) {
+        if ($p['opened_by'] === 'racer' && substr((string)$p['opened_at'], 5, 5) === '12-24') $out[$rid]['santa_eve'] = true;
+        if ($over && (int)$p['value'] > ($top[$rid] ?? 0)) $out[$rid]['santa_cookies'] = true;
+        if ($over && $p['opened_by'] === 'omk') $out[$rid]['santa_under_tree'] = true;
+    }
+    if (santaRevealed($rules)) {
+        $given = array_filter($presents, fn($p) => $p['giver'] !== null);
+        if ($given) {
+            $best = max(array_map(fn($p) => (int)$p['value'], $given));
+            $avg = hauntedGhostBase($pdo, $season_id)['per'];
+            foreach ($given as $p) {
+                if ((int)$p['value'] === $best) $out[$p['giver']]['santa_generous'] = true;
+                if (isset($avg[$p['giver']]) && (int)$p['value'] > (int)round($avg[$p['giver']])) $out[$p['giver']]['santa_made_it_count'] = true;
+            }
+        }
+    }
+    return $out;
+}
+
 // ── Registry hooks ───────────────────────────────────────────────────────
 
 function calculateSantaScore($pdo, $racer_id, $season_id, $rules) {

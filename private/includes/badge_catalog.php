@@ -9,7 +9,7 @@
  */
 
 function badgeCategoryOrder(): array {
-    return ['performance', 'playstyle', 'volatility', 'progression', 'special', 'attendance', 'cups', 'characters', 'streaks', 'career', 'elo', 'monster_hunt', 'haunted', 'team_season', 'omk', 'collection', 'honours', 'territory', 'legacy'];
+    return ['performance', 'playstyle', 'volatility', 'progression', 'special', 'attendance', 'cups', 'characters', 'streaks', 'career', 'elo', 'monster_hunt', 'haunted', 'team_season', 'slipstream', 'secret_santa', 'omk', 'collection', 'honours', 'territory', 'legacy'];
 }
 
 /** key => ['icon','title','desc' (earned text),'criteria' (short rule for the overview),'category'] */
@@ -157,6 +157,18 @@ function badgeCatalog(): array {
         // ── The OMK Exchange: things done at the counter, not things bought there.
         // The spending ones (Big Spender, Full Spectrum, the grant, Media Empire) are
         // built in omk.php like the Founder's badge and are NOT in this catalogue.
+        'slip_tow' => ['icon' => '🪝', 'title' => 'Tow', 'desc' => 'Finished ahead of the Monday leader three times in one Slipstream season.', 'criteria' => 'Beat the Monday leader 3+ times in a Slipstream season', 'category' => 'slipstream'],
+        'slip_marked' => ['icon' => '🧲', 'title' => 'Marked', 'desc' => 'Led the Monday table three weeks or more, and was worth double to everyone all those weeks.', 'criteria' => 'Led the Monday table 3+ weeks in a Slipstream season', 'category' => 'slipstream'],
+        'slip_full_tow' => ['icon' => '🚛', 'title' => 'Full Tow', 'desc' => 'Took 15 points or more from a single Slipstream week.', 'criteria' => '15+ points in one Slipstream week', 'category' => 'slipstream'],
+        'slip_tow_truck' => ['icon' => '🛻', 'title' => 'Tow Truck', 'desc' => 'Gave away more slipstream bonuses than anyone else in the season.', 'criteria' => 'Most bonus wins given away in a Slipstream season', 'category' => 'slipstream'],
+        'slip_late_braker' => ['icon' => '🏎️', 'title' => 'Late Braker', 'desc' => 'First raced after the halfway point of a Slipstream season and still finished in the top three.', 'criteria' => 'Started after halfway and finished top 3 in a Slipstream season', 'category' => 'slipstream'],
+        'santa_home' => ['icon' => '⛄', 'title' => 'Home for Christmas', 'desc' => 'Raced on the 24th, 25th or 26th of December.', 'criteria' => 'Raced between 24 and 26 December', 'category' => 'secret_santa'],
+        'santa_new_year' => ['icon' => '🥂', 'title' => 'Auld Lang Syne', 'desc' => "Raced on New Year's Eve or New Year's Day.", 'criteria' => 'Raced on 31 December or 1 January', 'category' => 'secret_santa'],
+        'santa_eve' => ['icon' => '🔔', 'title' => 'Christmas Eve', 'desc' => 'Opened their Secret Santa present on Christmas Eve.', 'criteria' => 'Opened the present on 24 December', 'category' => 'secret_santa'],
+        'santa_cookies' => ['icon' => '🍪', 'title' => 'Milk and Cookies', 'desc' => 'Their present was worth more than any GP they raced themselves.', 'criteria' => 'Present worth more than their own best GP', 'category' => 'secret_santa'],
+        'santa_under_tree' => ['icon' => '🎄', 'title' => 'Left Under the Tree', 'desc' => 'Never opened their present. The OMK opened it for them when the season ended.', 'criteria' => 'Never opened the present', 'category' => 'secret_santa'],
+        'santa_generous' => ['icon' => '🎅', 'title' => 'Most Generous Santa', 'desc' => 'Gave the biggest present of the Secret Santa season.', 'criteria' => 'Gave the biggest present (revealed after the season)', 'category' => 'secret_santa'],
+        'santa_made_it_count' => ['icon' => '🦌', 'title' => 'Made It Count', 'desc' => "As a Secret Santa, had a better night than their own average before their giftee's first race, so the present came from a real result.", 'criteria' => 'Gave a present above their own average (revealed after the season)', 'category' => 'secret_santa'],
         'omk_piggy_bank' => ['icon' => '🐷', 'title' => 'Piggy Bank', 'desc' => 'Saved up 50 OMKredits at once.', 'criteria' => 'Held 50 OMKredits or more at one time', 'category' => 'omk'],
         'omk_recycler' => ['icon' => '🏧', 'title' => 'Recycler', 'desc' => 'Traded in 50 duplicate stickers at the OMK Exchange.', 'criteria' => 'Traded in 50 duplicates', 'category' => 'omk'],
         'omk_it_worked' => ['icon' => '🤝', 'title' => 'It Worked', 'desc' => 'Bribed Kartificial, and then raced the cup they paid for.', 'criteria' => 'Raced the bribed cup while the bribe was live', 'category' => 'omk'],

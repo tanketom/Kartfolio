@@ -741,5 +741,12 @@ if ($omkSponsor) {
     // Attached rather than spent: delete a rejected draft and the slot goes to the next newscast.
     $pdo->prepare("UPDATE omk_sponsorships SET recap_id = ? WHERE id = ?")->execute([$newId, $omkSponsor['id']]);
 }
+if (!$asDraft) {
+    // Published straight away: announce it to anyone subscribed to broadcasts.
+    try {
+        require_once __DIR__ . '/../../private/includes/webpush.php';
+        pushAfterPublish($pdo, (int)$newId);
+    } catch (Throwable $e) { error_log('push: ' . $e->getMessage()); }
+}
 header($asDraft ? "Location: /admin/news?open=$newId" : "Location: /view-recap/$newId");
 exit;

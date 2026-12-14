@@ -552,7 +552,7 @@ function hasBadge($badges, $title) {
 
     <?php foreach ($allBadgeDefinitions as $categoryName => $badges): ?>
         <div class="badge-category">
-            <h2><?= htmlspecialchars(['monster_hunt' => 'MONSTER HUNT', 'team_season' => 'Team season', 'omk' => 'OMK Exchange'][$categoryName] ?? ucfirst($categoryName)) ?> Badges</h2>
+            <h2><?= htmlspecialchars(['monster_hunt' => 'MONSTER HUNT', 'team_season' => 'Team season', 'slipstream' => 'Slipstream', 'secret_santa' => 'Secret Santa', 'omk' => 'OMK Exchange'][$categoryName] ?? ucfirst($categoryName)) ?> Badges</h2>
             <?php if ($categoryName === 'omk'): ?>
                 <p class="badge-category-note">Also for sale, and kept out of this catalogue because they are bought rather than earned:
                     <?= implode(', ', array_map(fn($b) => htmlspecialchars($b['icon'] . ' ' . $b['title']), array_merge(array_values(omkBoughtBadgeDefs()), [['icon' => OMK_FOUNDER_ICON, 'title' => "Founder's Edition"]]))) ?>.</p>

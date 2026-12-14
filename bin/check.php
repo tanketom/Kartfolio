@@ -213,6 +213,44 @@ $snSeason = santaSeason($pdo, 's06', getSeasonRules($pdo, 's06'));
 $ok('the standings read the engine (best 4 + present)', $snBoard && !array_filter($snBoard, fn($r) => (int)$r['score'] !== $snSeason['racers'][(int)$r['id']]['best'] + (int)($snPres[(int)$r['id']]['value'] ?? 0)));
 $ok('the draw cannot be remade once a present is sealed', (function () use ($pdo) { try { santaMakeDraw($pdo, 's06', [1, 2, 3, 4]); return false; } catch (RuntimeException $e) { return true; } })());
 
+// ── Slipstream and Secret Santa badges ──
+echo "season badges\n";
+$sbFacts = slipstreamBadgeFacts($pdo, 's05');
+$sbKeys = []; foreach ($sbFacts as $keys) $sbKeys += $keys;
+$ok('fixture s05 (Slipstream, archived): somebody gave away the most bonuses', isset($sbKeys['slip_tow_truck']), json_encode(array_keys($sbKeys)));
+$ok('Slipstream badges stay on Slipstream seasons', slipstreamBadgeFacts($pdo, 's01') === [] && santaBadgeFacts($pdo, 's05') === []);
+$snFacts = santaBadgeFacts($pdo, 's06');
+$snKeys = []; foreach ($snFacts as $keys) $snKeys += $keys;
+$ok('fixture s06 (Secret Santa, archived): the most generous Santa is named once the season is archived', isset($snKeys['santa_generous']));
+$ok('fixture s06: nobody opened a present, so the OMK did and they were left under the tree', count(array_filter($snFacts, fn($k) => isset($k['santa_under_tree']))) === count(santaPresents($pdo, 's06')));
+$snGen = array_keys(array_filter($snFacts, fn($k) => isset($k['santa_generous'])));
+$snBest = max(array_map(fn($p) => (int)$p['value'], array_filter(santaPresents($pdo, 's06'), fn($p) => $p['giver'] !== null)));
+$ok('the most generous Santa gave the biggest present', $snGen && !array_filter($snGen, fn($g) => !array_filter(santaPresents($pdo, 's06'), fn($p) => $p['giver'] === $g && (int)$p['value'] === $snBest)));
+$ok('the badges reach the profile', (function () use ($pdo, $snGen) { foreach (getRacerBadges($pdo, $snGen[0], 's06') as $b) if ($b['title'] === 'Most Generous Santa') return true; return false; })());
+
+// ── Push notifications ──
+echo "push\n";
+require_once __DIR__ . '/../private/includes/webpush.php';
+$pwBody = b64u(pushEncrypt('When I grow up, I want to be a watermelon',
+    b64uDecode('BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4'), b64uDecode('BTBZMqHH6r4Tts7J_aSIgg'), b64uDecode('DGv6ra1nlYgDCS1FRnbzlw'),
+    ['d' => b64uDecode('yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw'), 'public' => b64uDecode('BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8')]));
+$ok('payload encryption reproduces RFC 8291\'s worked example byte for byte', $pwBody === 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN');
+$pwKp = pushNewKeyPair();
+$pwHead = pushVapidHeader(['d' => $pwKp['d'], 'public' => $pwKp['public'], 'subject' => 'https://example.org'], 'https://fcm.googleapis.com/fcm/send/x', 1700000000);
+preg_match('/t=([^,]+), k=(.+)$/', $pwHead, $pwM); [$pwA, $pwB, $pwC] = explode('.', $pwM[1]);
+$pwSig = b64uDecode($pwC); $pwInt = function ($x) { $x = ltrim($x, "\0"); return (ord($x[0]) & 0x80) ? "\0" . $x : $x; };
+$pwR = $pwInt(substr($pwSig, 0, 32)); $pwS = $pwInt(substr($pwSig, 32));
+$pwDer = "\x30" . chr(4 + strlen($pwR) + strlen($pwS)) . "\x02" . chr(strlen($pwR)) . $pwR . "\x02" . chr(strlen($pwS)) . $pwS;
+$ok('the VAPID token is signed by the site key and names the push service as its audience', openssl_verify("$pwA.$pwB", $pwDer, pushPublicPem(b64uDecode($pwM[2])), OPENSSL_ALGO_SHA256) === 1 && json_decode(b64uDecode($pwB), true)['aud'] === 'https://fcm.googleapis.com');
+$pwAllowed = ['https://fcm.googleapis.com/fcm/send/x', 'https://web.push.apple.com/QF', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://db5p.notify.windows.com/w/?token=x'];
+$pwRefused = ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://user@fcm.googleapis.com/x', 'https://127.0.0.1/', 'https://fcm.googleapis.com:8443/x'];
+$ok('only push-service addresses are accepted, so the site cannot be made to call anywhere else', !array_filter($pwAllowed, fn($u) => !pushEndpointAllowed($u)) && !array_filter($pwRefused, fn($u) => pushEndpointAllowed($u)));
+$pwGp = (string)$pdo->query("SELECT gpid FROM results WHERE gpid LIKE 's02%' ORDER BY id LIMIT 1")->fetchColumn();
+$pwMsg = pushGpMessages($pdo, $pwGp);
+$ok('a GP notification lists the racers best first and knows each racer\'s place', $pwMsg && str_starts_with($pwMsg['title'], '🏁 ' . strtoupper($pwGp)) && min(array_column($pwMsg['place'], 0)) === 1 && count($pwMsg['place']) === $pwMsg['humans']);
+$ok('a subscription keeps only known topics, and refuses a bad endpoint', pushTopicsClean(['gp', 'bogus', 'news']) === 'gp,news' && (function () use ($pdo) { try { pushSaveSubscription($pdo, 'https://evil.example/x', b64u(str_repeat("\x04", 65)), b64u(str_repeat('a', 16)), null, ['gp']); return false; } catch (InvalidArgumentException $e) { return true; } })());
+$ok('ordinals read right', ordinalShort(1) === '1st' && ordinalShort(2) === '2nd' && ordinalShort(3) === '3rd' && ordinalShort(4) === '4th' && ordinalShort(11) === '11th' && ordinalShort(22) === '22nd');
+
 echo "omkredits\n";
 // A require behind a try/catch fails silently, so a wrong path never shows up as a broken page.
 $badRequires = [];
@@ -549,7 +587,7 @@ echo "pages\n";
 $pages = [];
 foreach (glob("$root/public_html/*.php") as $f) $pages[basename($f, '.php')] = [];
 unset($pages['login'], $pages['logout']);
-$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06'], 'secret_santa' => ['', 'season=s06'], 'ceremony' => ['season=s06'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03', 'gp=s06gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
+$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06'], 'secret_santa' => ['', 'season=s06'], 'ceremony' => ['season=s06'], 'notifications' => [''], 'badges_overview' => ['season=s02', 'season=s05', 'season=s06'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03', 'gp=s06gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
 $racerIds = $pdo->query("SELECT id FROM racers ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
 $renderer = tempnam(sys_get_temp_dir(), 'render'); file_put_contents($renderer, '<?php
 // Renders one page from the CLI. A page may exit() (a redirect, a "not found"),

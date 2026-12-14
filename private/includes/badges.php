@@ -575,6 +575,15 @@ function badgeSeasonContext($pdo, $season_id) {
     // — Team-season honours, one pass over the scored season. —
     $teamFacts = teamSeasonBadgeFacts($pdo, $season_id);
 
+    // — Slipstream and Secret Santa honours: [] off their own seasons. Several of
+    //   them land mid-season, so the racing gate below does not apply. —
+    $seasonFacts = [];
+    try {
+        foreach ([slipstreamBadgeFacts($pdo, $season_id), santaBadgeFacts($pdo, $season_id)] as $f) {
+            foreach ($f as $rid => $keys) $seasonFacts[(int)$rid] = ($seasonFacts[(int)$rid] ?? []) + $keys;
+        }
+    } catch (Throwable $e) { error_log('season badge facts: ' . $e->getMessage()); }
+
     // Promoted: leads the sub-league AND finished in the top half of the main
     // standings. seasonPlacements() is the qualifier-gated ranking, so this
     // agrees with what the standings themselves say.
@@ -682,7 +691,7 @@ function badgeSeasonContext($pdo, $season_id) {
 
     return $cache[$season_id] = $career + compact(
         'highestAttendance', 'firstGpId', 'firstGpRacers', 'leaderId', 'beatLeader', 'scoringSystem', 'bbLeaderId', 'mikkoLeaderId', 'mikko', 'mikkoPromoted', 'territoryHeld', 'territoryTakeovers', 'territoryFortress', 'territorySquats', 'bingoFull', 'deadHeat', 'seasonGpTotal', 'questmaster',
-        'photoFinish', 'woodenSpoon', 'duelist', 'haunted', 'teamFacts'
+        'photoFinish', 'woodenSpoon', 'duelist', 'haunted', 'teamFacts', 'seasonFacts'
     );
 }
 
@@ -826,6 +835,12 @@ function appendSeasonEventBadges(array &$badges, array $ctx, $pdo, int $racer_id
     if (!empty($ctx['teamFacts'][$racer_id])) {
         foreach (array_keys(badgeCatalog()) as $key) {
             if (!empty($ctx['teamFacts'][$racer_id][$key])) $badges[] = badgeDef($key);
+        }
+    }
+    // 🪝 Slipstream and 🎅 Secret Santa honours, in catalogue order.
+    if (!empty($ctx['seasonFacts'][$racer_id])) {
+        foreach (array_keys(badgeCatalog()) as $key) {
+            if (!empty($ctx['seasonFacts'][$racer_id][$key])) $badges[] = badgeDef($key);
         }
     }
     // 🏘️ Landlord — 5+ cups held at once.

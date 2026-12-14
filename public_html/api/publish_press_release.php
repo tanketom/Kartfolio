@@ -62,5 +62,12 @@ $stmt->execute([$seasonId, $body, $headline, $keyQuote, $linkedGpids, $asDraft ?
 $id = (int)$pdo->lastInsertId();
 
 // A draft lands on the News desk; a published item on its own page.
+if (!$asDraft) {
+    // Published straight away: announce it to anyone subscribed to broadcasts.
+    try {
+        require_once __DIR__ . '/../../private/includes/webpush.php';
+        pushAfterPublish($pdo, $id);
+    } catch (Throwable $e) { error_log('push: ' . $e->getMessage()); }
+}
 header($asDraft ? "Location: /admin/news?open={$id}" : "Location: /view-recap/{$id}");
 exit;

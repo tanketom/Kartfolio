@@ -120,6 +120,8 @@ include __DIR__ . '/../../private/templates/header.php';
         </div>
     <?php endif; ?>
 
+    <p class="profile-code-note"><a href="/admin/code-slips">🔑 Issue codes for everyone who has none, and print them as slips →</a></p>
+
     <?php if ($issuedCode !== null): ?>
         <?php /* The only time this code is ever visible: only its hash is stored. */ ?>
         <div class="profile-code-reveal">

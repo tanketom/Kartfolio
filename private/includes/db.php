@@ -375,6 +375,24 @@ try {
     )");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_haunt_purchases ON haunt_purchases(season_id, id)");
 
+    // Push notifications: one row per browser that said yes (webpush.php). racer_id
+    // is set only when the racer proved who they are with their profile code.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        endpoint TEXT NOT NULL UNIQUE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        racer_id INTEGER,
+        topics TEXT NOT NULL DEFAULT 'gp,news',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        last_ok DATETIME,
+        fail_count INTEGER DEFAULT 0
+    )");
+    // A broadcast announces itself once, the first time it is published.
+    try { $pdo->exec("ALTER TABLE recap_archive ADD COLUMN pushed_at DATETIME"); } catch (PDOException $e) {}
+    // Everything already published counts as announced, so pinning an old story never pushes it.
+    try { $pdo->exec("UPDATE recap_archive SET pushed_at = COALESCE(created_at, CURRENT_TIMESTAMP) WHERE status = 'published' AND pushed_at IS NULL AND created_at < datetime('now', '-1 hour')"); } catch (PDOException $e) {}
+
     // Secret Santa: the draw (one loop, giver -> giftee) and the presents, sealed
     // at the giftee's first race. giver_id NULL = a present from the OMK (a
     // newcomer outside the draw). opened_by: 'racer', or 'omk' when the season

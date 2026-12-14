@@ -18,12 +18,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int)($_POST['id'] ?? 0);
     $action = (string)($_POST['action'] ?? '');
     if ($id > 0) {
+        // Publishing a draft (or pinning one, which publishes it) announces it once.
+        $was = $pdo->prepare("SELECT status FROM recap_archive WHERE id = ?"); $was->execute([$id]); $was = (string)$was->fetchColumn();
         switch ($action) {
             case 'publish':   $pdo->prepare("UPDATE recap_archive SET status = 'published' WHERE id = ?")->execute([$id]); $flash = 'Published.'; break;
             case 'unpublish': $pdo->prepare("UPDATE recap_archive SET status = 'draft', pinned = 0 WHERE id = ?")->execute([$id]); $flash = 'Unpublished — kept as a draft.'; break;
             case 'pin':       $pdo->exec("UPDATE recap_archive SET pinned = 0"); $pdo->prepare("UPDATE recap_archive SET pinned = 1, status = 'published' WHERE id = ?")->execute([$id]); $flash = 'Pinned to the ticker.'; break;
             case 'unpin':     $pdo->prepare("UPDATE recap_archive SET pinned = 0 WHERE id = ?")->execute([$id]); $flash = 'Unpinned.'; break;
             case 'delete':    $pdo->prepare("DELETE FROM recap_archive WHERE id = ?")->execute([$id]); $flash = 'Deleted.'; break;
+        }
+        if ($was === 'draft' && in_array($action, ['publish', 'pin'], true)) {
+            try {
+                require_once __DIR__ . '/../../private/includes/webpush.php';
+                pushAfterPublish($pdo, $id);
+            } catch (Throwable $e) { error_log('push: ' . $e->getMessage()); }
         }
     }
 }

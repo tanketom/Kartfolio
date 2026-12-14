@@ -3668,6 +3668,63 @@ function slipstreamGpNotes(PDO $pdo, string $season_id, string $gpid): array {
     return $out;
 }
 
+/**
+ * The Slipstream badges for one season: [rid => [catalogue key => true]], or []
+ * off a Slipstream season. Tow, Marked and Full Tow can land mid-season (they
+ * only ever grow); Tow Truck and Late Braker describe the whole season and wait
+ * until it is over.
+ */
+function slipstreamBadgeFacts(PDO $pdo, string $season_id, ?string $today = null): array {
+    $rules = getSeasonRules($pdo, $season_id);
+    if (($rules['scoring_system'] ?? '') !== 'slipstream') return [];
+    $s = slipstreamSeason($pdo, $season_id, (array)$rules);
+    $today ??= date('Y-m-d');
+    $start = substr((string)($rules['start_date'] ?? ''), 0, 10);
+    $end = substr((string)($rules['end_date'] ?? ''), 0, 10);
+    $over = ($rules['status'] ?? '') === 'archived' || ($end !== '' && $today > $end);
+
+    $leaders = [];   // monday => [rid => true]
+    foreach ($s['tables'] as $wk => $t) {
+        $o = $t['order'];
+        if (!$o) continue;
+        $top = $t['seed'] ? min($o) : max($o);
+        if (!$t['seed'] && $top <= 0) continue;
+        foreach ($o as $rid => $v) if ($v == $top) $leaders[$wk][(int)$rid] = true;
+    }
+    $out = []; $given = [];
+    foreach ($s['racers'] as $rid => $x) {
+        $tow = 0; $full = false;
+        foreach ($x['by_week'] as $wk => $w) {
+            if ($w['pts'] >= 15) $full = true;
+            foreach ($w['list'] as $e) foreach ($e['beat'] as $o => $above) {
+                if (!$above) continue;
+                $given[(int)$o] = ($given[(int)$o] ?? 0) + 1;
+                if (isset($leaders[$wk][(int)$o])) $tow++;
+            }
+        }
+        if ($tow >= 3) $out[$rid]['slip_tow'] = true;
+        if ($full) $out[$rid]['slip_full_tow'] = true;
+    }
+    $marked = [];
+    foreach ($leaders as $wk => $ids) if (empty($s['tables'][$wk]['seed'])) foreach ($ids as $rid => $_) $marked[$rid] = ($marked[$rid] ?? 0) + 1;
+    foreach ($marked as $rid => $n) if ($n >= 3) $out[$rid]['slip_marked'] = true;
+
+    if ($over) {
+        if ($given && ($most = max($given)) > 0) foreach ($given as $rid => $n) if ($n === $most) $out[$rid]['slip_tow_truck'] = true;
+        if ($start !== '' && $end !== '') {
+            $mid = date('Y-m-d', (int)((strtotime($start) + strtotime($end)) / 2));
+            $first = [];
+            foreach (getSeasonResultsByRacer($pdo, $season_id) as $rid => $rows) foreach ($rows as $r) {
+                $d = substr((string)$r['race_date'], 0, 10);
+                if (!isset($first[$rid]) || $d < $first[$rid]) $first[$rid] = $d;
+            }
+            $place = seasonPlacements($pdo, $season_id, true)['place'] ?? [];
+            foreach ($first as $rid => $d) if ($d > $mid && ($place[$rid] ?? 99) <= 3) $out[(int)$rid]['slip_late_braker'] = true;
+        }
+    }
+    return $out;
+}
+
 function calculateSlipstreamScore($pdo, $racer_id, $season_id, $rules) {
     return slipstreamSeason($pdo, $season_id, (array)$rules)['racers'][(int)$racer_id]['points'] ?? 0;
 }

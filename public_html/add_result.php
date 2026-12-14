@@ -174,6 +174,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             santaSync($pdo, preg_replace('/gp\d+$/', '', $gpid));
         } catch (Throwable $e) { error_log('secret santa: ' . $e->getMessage()); }
+        // Push notifications: the result, and any Secret Santa present it sealed.
+        // Sent after the redirect has gone, so saving never waits on a push service.
+        try {
+            require_once __DIR__ . '/../private/includes/webpush.php';
+            pushAfterGpSaved($pdo, $gpid);
+        } catch (Throwable $e) { error_log('push: ' . $e->getMessage()); }
         // OMKredits: pay the race weeks and settle any bribes this GP used up.
         try {
             require_once __DIR__ . '/../private/includes/settings.php';

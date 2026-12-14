@@ -180,6 +180,19 @@ CREATE TABLE IF NOT EXISTS haunt_purchases (
 );
 CREATE INDEX IF NOT EXISTS idx_haunt_purchases ON haunt_purchases(season_id, id);
 
+-- Push notifications (webpush.php)
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    racer_id INTEGER,
+    topics TEXT NOT NULL DEFAULT 'gp,news',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_ok DATETIME,
+    fail_count INTEGER DEFAULT 0
+);
+
 -- Secret Santa: the draw (one loop) and the presents, sealed at the giftee's first race
 CREATE TABLE IF NOT EXISTS santa_draw (
     season_id TEXT NOT NULL,
@@ -213,7 +226,8 @@ CREATE TABLE IF NOT EXISTS recap_archive (
     linked_gpids TEXT DEFAULT '',
     status TEXT DEFAULT 'published',
     pinned INTEGER DEFAULT 0,
-    model_used TEXT DEFAULT NULL
+    model_used TEXT DEFAULT NULL,
+    pushed_at DATETIME
 );
 
 -- GP Stories (MONSTER HUNT Chronicles)
