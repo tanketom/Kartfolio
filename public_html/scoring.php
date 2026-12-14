@@ -198,6 +198,10 @@ foreach ($racers as $racer) {
         $entry['mh_level'] = $mh['level'] ?? null;
     }
 
+    if ($scoringSystem === 'secret_santa') {
+        $entry['santa'] = breakdownSanta($pdo, $rid, $seasonId, $rules);
+    }
+
     if ($scoringSystem === 'slipstream') {
         // Week by week: the table is frozen on Monday and only the best GPs of a week count.
         $entry['slipstream'] = breakdownSlipstream($pdo, $rid, $seasonId, $rules);
@@ -573,6 +577,19 @@ $minThreshold = (int)($rules['min_races_threshold'] ?? 3);
                         <span class="scr-gp-cup"><?= htmlspecialchars($gpid) ?></span>
                         <span class="scr-gp-pts"><?= $b['ladder'] ?></span>
                         <span class="scr-gp-label"><?= $b['over'] ? 'over by ' . scoreNum($b['gap']) : ($b['rank'] === 1 ? 'on the nose' : ordinal($b['rank']) . ' · ' . scoreNum($b['gap']) . ' under') ?></span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php elseif ($scoringSystem === 'secret_santa' && isset($rb['santa'])): $sn = $rb['santa']; $cnt = array_flip($sn['counted']); ?>
+            <div class="scr-summary">
+                Best <?= min((int)$sn['best_n'], (int)$sn['gps']) ?> GP<?= min((int)$sn['best_n'], (int)$sn['gps']) === 1 ? '' : 's' ?>: <strong><?= (int)$sn['best'] ?></strong>
+                &middot; <?= $sn['present'] === 'open' ? 'present <strong>' . (int)$sn['present_value'] . '</strong>' . ($sn['omk'] ? ' from the OMK' : ' from a Secret Santa') : ($sn['present'] === 'wrapped' ? '🎁 present still wrapped, <a href="/secret-santa">open it</a>' : 'no present yet') ?>
+            </div>
+            <div class="scr-gp-grid">
+                <?php foreach (array_reverse($rb['gps']) as $g): $in = isset($cnt[$g['gpid']]); ?>
+                    <div class="scr-gp-chip <?= $in ? 'scr-counted' : 'scr-dropped' ?>" title="<?= htmlspecialchars($g['gpid']) ?>">
+                        <span class="scr-gp-cup"><?= htmlspecialchars($g['gpid']) ?></span>
+                        <span class="scr-gp-pts"><?= (int)$g['gp_points'] ?></span>
                     </div>
                 <?php endforeach; ?>
             </div>

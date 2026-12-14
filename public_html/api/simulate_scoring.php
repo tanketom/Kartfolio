@@ -115,6 +115,7 @@ if ($system === 'price_is_right') {
 }
 if ($system === 'equaliser' && isset($_GET['eq_mode'])) $rules['eq_mode'] = in_array($_GET['eq_mode'], ['season', 'per_gp'], true) ? $_GET['eq_mode'] : 'season';
 if ($system === 'form' && isset($_GET['form_window'])) $rules['form_window'] = max(1, min(50, (int)$_GET['form_window']));
+if ($system === 'secret_santa' && isset($_GET['sn_best_n'])) $rules['sn_best_n'] = max(1, min(20, (int)$_GET['sn_best_n']));
 if ($system === 'slipstream' && isset($_GET['ss_bonus'])) $rules['ss_bonus'] = max(0.0, min(5.0, round((float)$_GET['ss_bonus'], 2)));
 if ($system === 'roll_call') {
     if (isset($_GET['rc_show'])) $rules['rc_show'] = max(0, min(20, (int)$_GET['rc_show']));

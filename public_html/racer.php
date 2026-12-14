@@ -277,6 +277,18 @@ if ($ccStats['gps'] >= 3) {
 // Side quests (this season) — two per racer, assigned + frozen on first view.
 $racerQuests = ($ccStats['gps'] >= 1) ? getRacerQuests($pdo, $racerId, $currentSeason) : [];
 
+// Secret Santa: this racer's present, on a Secret Santa season.
+$santaCard = null;
+if ((getSeasonRules($pdo, $currentSeason)['scoring_system'] ?? '') === 'secret_santa') {
+    santaSyncIfNeeded($pdo, $currentSeason);
+    $sp = santaPresents($pdo, $currentSeason)[(int)$racerId] ?? null;
+    $inDraw = isset(array_flip(santaDraw($pdo, $currentSeason))[(int)$racerId]);
+    if ($sp || $inDraw) {
+        $open = $sp && (!empty($sp['opened_at']) || santaSeasonOver(getSeasonRules($pdo, $currentSeason)));
+        $santaCard = ['state' => !$sp ? 'none' : ($open ? 'open' : 'wrapped'), 'value' => $sp['value'] ?? null, 'omk' => $sp && $sp['giver'] === null];
+    }
+}
+
 // Current season quick-stats (for self-record chases)
 $currentSeasonEntry = null;
 foreach ($seasonBreakdown as $sb) {
@@ -819,6 +831,18 @@ $newsItems = $newsStmt->fetchAll(PDO::FETCH_ASSOC);
         </div>
 
     </div>
+
+    <?php if ($santaCard): ?>
+    <a class="card santa-profile santa-profile--<?= $santaCard['state'] ?>" href="/secret-santa#present-<?= (int)$racerId ?>">
+        <span class="santa-profile-box" aria-hidden="true"><?= $santaCard['state'] === 'open' ? (int)$santaCard['value'] : ($santaCard['state'] === 'wrapped' ? '🎁' : '·') ?></span>
+        <span class="santa-profile-text">
+            <strong>Secret Santa</strong>
+            <?php if ($santaCard['state'] === 'open'): ?>Present opened: <?= (int)$santaCard['value'] ?><?= $santaCard['omk'] ? ' from the OMK' : ' from a Secret Santa' ?>.
+            <?php elseif ($santaCard['state'] === 'wrapped'): ?>A present is waiting, still wrapped. It counts once it is opened: open it with your profile code →
+            <?php else: ?>A present is waiting for you under the tree. Race once this season and it is sealed.<?php endif; ?>
+        </span>
+    </a>
+    <?php endif; ?>
 
     <!-- Season Form: Consistency vs Ceiling + Side Quests -->
     <?php if ($ccArchetype || !empty($racerQuests)): ?>

@@ -534,6 +534,17 @@ body {
 .sp-ladder .m { font-family: 'DM Mono', monospace; font-size: 60px; }
 .sp-ladder small { grid-column: 2 / -1; font-size: 28px; color: #6b6560; font-weight: 600; white-space: nowrap; }
 .sp-hint { font-size: 32px; color: #6b6560; font-weight: 600; }
+/* Secret Santa: everyone's present under the tree */
+.signage-container .sign-panel--santa { justify-content: space-between; gap: 24px; }
+.sp-santa { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.sp-gift { background: #fff; border: 5px solid #e6e2d8; border-radius: 26px; padding: 18px 14px 14px; display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.sp-gift .b { font-size: 110px; line-height: 1; height: 120px; display: flex; align-items: center; }
+.sp-gift .n { font-size: 38px; font-weight: 800; text-transform: uppercase; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-gift--open { border-color: #9fd3ae; background: #f3fbf5; }
+.sp-gift--open .b { font-family: var(--font-display); font-weight: 700; color: #1f7a3a; }
+.sp-gift--wrapped { border-color: #e8b4b8; background: #fff8f8; }
+.sp-gift--none { border-style: dashed; opacity: 0.6; }
+.sp-gift--none .b { color: #b9b4aa; }
 /* Slipstream: the table as it froze on Monday, and the week so far */
 .signage-container .sign-panel--slip { justify-content: space-between; gap: 24px; }
 .sp-slip { display: grid; gap: 14px; }

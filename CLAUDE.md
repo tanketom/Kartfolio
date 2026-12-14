@@ -1215,6 +1215,34 @@ Cross-reference if you find half-implemented work:
   (the results table is 460px and its section does not scroll). Below 640px each result is a
   card: rank, racer and points on one line, character and Elo change under it, flags on
   their own line and allowed to wrap. Measured at 375 and 320 on GPs with and without flags
+- **Secret Santa** (`secret_santa`, holiday 2026: 16 Dec – 3 Jan) — a casual season: your best
+  `sn_best_n` (4) GPs plus one present. All of it is in `private/includes/secret_santa.php`,
+  required at the end of gp_logic.php. **The draw** (`santa_draw`, made on `/admin/santa`
+  before the first race) is one loop through last season's racers (`santaDefaultPool()`,
+  tick in or out), so nobody draws themselves and no two give to each other
+  (`santaLoopValid()`; fewer than three is refused). It can be redrawn until the first
+  present is sealed. **A present** (`santa_presents`) is sealed at the giftee's first race by
+  `santaSync()` (after every saved GP, and `santaSyncIfNeeded()` on the homepage, the Lounge
+  sign, /secret-santa and the profile): one GP score from the Santa, their best GP of the
+  season up to and including that race or their career average rounded, whichever is higher
+  (`santaPresentValue()`), so opening early is never worse than their usual. Someone outside
+  the draw gets an OMK present worth the league average and gives none. **A present counts
+  only once opened** on /secret-santa with the racer's profile code (POST + CSRF +
+  `throttleAllow('santa')`), which plays an unwrapping once (session flash). Unopened ones
+  count once the season is over and are marked `opened_by = 'omk'`: kind gifts only. The value
+  is sealed at the first race, not at the click, or the best play would be never to open it.
+  A Santa can look up their giftee and what the present is worth on the same page; the
+  answer is shown to them and stored nowhere. Givers are revealed only when the season is
+  ARCHIVED (/secret-santa lists them, the ceremony opens "The Most Generous Secret Santa"),
+  because the ceremony and the page are public. In the replay frames a present counts from
+  the first GP at or after its opening, and always in the last frame, so the chart ends on
+  the table. Standings print "104 🎁" while a present is wrapped (`displaySanta`), the
+  homepage and sign banner announce openings (`bannerSanta`), the GP page marks where a
+  present was earned (`santaGpNotes`), the Lounge sign shows the tree, the profile a card.
+  Replayed before it was built: one present per season against weekly presents and "best
+  night above your number"; the user chose best 4 + one present because the regulars would be
+  away. The check suite's counter-bribe test was measuring an absolute OMK balance and broke
+  once the fixture's running season had weeks after the OMK epoch; it measures the change now
 
 ## Parked work — pick up from here
 

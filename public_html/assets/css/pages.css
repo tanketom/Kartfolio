@@ -6507,3 +6507,59 @@ th.rotate > div {
     .nh-words, .nh-grid { grid-template-columns: minmax(0, 1fr); }
     .nh-card { padding: 16px; }
 }
+
+/* ── Secret Santa (/secret-santa) ───────────────────────────────────────── */
+.santa-hero { background: linear-gradient(150deg, #fff5f5 0%, #f2fbf4 100%); }
+.santa-title { font-family: var(--font-display); font-size: 2.2rem; margin: 0 0 4px; color: #b3121f; }
+.santa-sub { margin: 0 0 12px; color: var(--gray-700); font-weight: 600; }
+.santa-rules { margin: 0; line-height: 1.6; color: var(--gray-800); }
+.santa-empty, .santa-small { color: var(--gray-500); font-size: 0.9rem; }
+.santa-peek { border-left: 6px solid #1f7a3a; }
+.santa-peek p { margin: 0 0 8px; }
+.santa-tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; margin-top: 8px; }
+.santa-gift { text-align: center; padding: 14px 8px 12px; border-radius: 14px; background: #fff; border: 2px solid var(--gray-200); min-width: 0; scroll-margin-top: 90px; }
+.santa-gift--wrapped { border-color: #e8b4b8; background: #fff8f8; }
+.santa-gift--open { border-color: #9fd3ae; background: #f3fbf5; }
+.santa-gift--none { border-style: dashed; opacity: 0.75; }
+.santa-gift:target { box-shadow: 0 0 0 4px #ffd34d; }
+.santa-box { font-size: 2.6rem; line-height: 1.1; height: 3.1rem; display: flex; align-items: center; justify-content: center; }
+.santa-gift--open .santa-box { font-family: var(--font-display); color: #1f7a3a; font-weight: 700; }
+.santa-gift--none .santa-box { color: var(--gray-400); }
+.santa-gift--wrapped .santa-box { animation: santa-wiggle 3.2s ease-in-out infinite; }
+.santa-name { font-weight: 800; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.santa-name a { color: var(--gray-900); text-decoration: none; }
+.santa-state { font-size: 0.78rem; color: var(--gray-600); margin-top: 2px; }
+.santa-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 460px; }
+.santa-form label { font-weight: 600; font-size: 0.9rem; }
+.santa-form button { grid-column: 2; justify-self: start; }
+.santa-reveal-list { margin: 0; padding-left: 1.2rem; line-height: 1.8; }
+@keyframes santa-wiggle { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-9deg); } 90% { transform: rotate(8deg); } 94% { transform: rotate(-5deg); } }
+
+/* the unwrapping */
+.santa-unwrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20, 12, 12, 0.72); }
+.santa-unwrap-card { background: #fff; color: #1b1b1f; border-radius: 22px; padding: 28px 24px 24px; width: min(420px, 100%); text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); }
+.santa-unwrap-box { position: relative; height: 120px; font-size: 96px; line-height: 120px; animation: santa-shake 1.2s ease-in-out; }
+.santa-unwrap-box .santa-lid { position: absolute; left: 50%; top: -6px; font-size: 48px; line-height: 1; transform: translateX(-50%); transition: transform 0.6s cubic-bezier(.2, .9, .3, 1.4), opacity 0.6s; }
+.santa-unwrap.is-open .santa-lid { transform: translate(-50%, -70px) rotate(-35deg); opacity: 0; }
+.santa-unwrap.is-open .santa-body { display: inline-block; animation: santa-pop 0.5s ease-out forwards; }
+.santa-unwrap-kicker { margin: 10px 0 0; font-weight: 700; color: var(--gray-700); opacity: 0; transition: opacity 0.4s 0.2s; }
+.santa-unwrap-value { margin: 0; font-family: var(--font-display); font-size: 4.5rem; line-height: 1.1; color: #1f7a3a; font-weight: 700; opacity: 0; transition: opacity 0.3s 0.25s; }
+.santa-unwrap-from { margin: 0 0 18px; color: var(--gray-600); opacity: 0; transition: opacity 0.4s 0.6s; }
+.santa-unwrap.is-open .santa-unwrap-kicker, .santa-unwrap.is-open .santa-unwrap-value, .santa-unwrap.is-open .santa-unwrap-from { opacity: 1; }
+@keyframes santa-shake { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-12deg); } 30% { transform: rotate(10deg); } 45% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } }
+@keyframes santa-pop { to { transform: scale(0.6); opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+    .santa-gift--wrapped .santa-box, .santa-unwrap-box { animation: none; }
+    .santa-unwrap-box .santa-lid, .santa-unwrap-kicker, .santa-unwrap-value, .santa-unwrap-from { transition: none; }
+}
+@media (max-width: 480px) {
+    .santa-form { grid-template-columns: 1fr; }
+    .santa-form button { grid-column: 1; }
+    .santa-tree { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+}
+
+/* Secret Santa card on the racer profile */
+.santa-profile { display: flex; gap: 16px; align-items: center; text-decoration: none; color: inherit; border-left: 6px solid #e8b4b8; }
+.santa-profile--open { border-left-color: #2f9e57; }
+.santa-profile-box { font-size: 2.4rem; min-width: 3.2rem; text-align: center; font-family: var(--font-display); color: #1f7a3a; font-weight: 700; }
+.santa-profile-text strong { display: block; }

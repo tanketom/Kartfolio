@@ -95,6 +95,21 @@ if ($archived && !empty($meta['fantasy_champion'])) {
         }
     } catch (Throwable $e) {}
 }
+// Secret Santa: once the season is archived the Santas are no secret. The
+// envelope names the most generous one; /secret-santa lists them all.
+try {
+    if ($archived && (getSeasonRules($pdo, $seasonId)['scoring_system'] ?? '') === 'secret_santa') {
+        $best = null;
+        foreach (santaPresents($pdo, $seasonId) as $gid => $p) {
+            if ($p['giver'] !== null && ($best === null || $p['value'] > $best[2])) $best = [$p['giver'], $gid, (int)$p['value']];
+        }
+        if ($best) {
+            $sn = racerNamesMap($pdo);
+            $honours[] = ['category' => 'The Most Generous Secret Santa', 'winner' => $sn[$best[0]] ?? '?',
+                          'sub' => 'A present worth ' . $best[2] . ' for ' . ($sn[$best[1]] ?? '?')];
+        }
+    }
+} catch (Throwable $e) { error_log('ceremony santa: ' . $e->getMessage()); }
 if ($fantasyName) {
     $honours[] = ['category' => 'Fantasy Champion', 'winner' => $fantasyName, 'sub' => $fantasyPts . ' fantasy points'];
 }

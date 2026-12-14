@@ -37,6 +37,7 @@ $exampleRules = newSeasonDefaults('average_attendance') + [
     'form_window'        => 8,
     'hn_hearts'          => 3,
     'ss_bonus'           => 1.0,
+    'sn_best_n'          => 4,
     'rc_show'            => 1,
     'rc_beat'            => 3,
     'bg_line_pts'        => 100,
@@ -87,6 +88,11 @@ $groups = [
         'title' => 'Team Seasons',
         'blurb' => 'The season is played for a team title. Built for a league where people come and go: turning up counts, and racing more often does not.',
         'keys'  => ['roll_call'],
+    ],
+    [
+        'title' => 'Holiday Seasons',
+        'blurb' => 'Short, casual seasons for when half the league is away. One good night goes a long way, and there is something to unwrap.',
+        'keys'  => ['secret_santa'],
     ],
     [
         'title' => 'The Weird Ones',

@@ -235,6 +235,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($scoringSystem === 'form') {
                 $updateFields['min_races_threshold'] = max(0, (int)($_POST['form_thresh'] ?? 3));
                 $updateFields['form_window'] = max(1, min(50, (int)($_POST['form_window'] ?? 8)));
+            } elseif ($scoringSystem === 'secret_santa') {
+                // Same clamp as santaKnobs().
+                $updateFields['min_races_threshold'] = max(0, (int)($_POST['sn_thresh'] ?? 1));
+                $updateFields['sn_best_n'] = max(1, min(20, (int)($_POST['sn_best_n'] ?? 4)));
             } elseif ($scoringSystem === 'slipstream') {
                 // Same clamp as slipstreamKnobs().
                 $updateFields['min_races_threshold'] = max(0, (int)($_POST['ss_thresh'] ?? 3));
@@ -569,6 +573,10 @@ include __DIR__ . '/../../private/templates/header.php';
                         <div class="form-field" id="sim-param-form-w" style="display:none;">
                             <label>Form Window (GPs)</label>
                             <input type="number" id="sim-form-window" value="8" min="1" max="50" onchange="updateSimulator()">
+                        </div>
+                        <div class="form-field" id="sim-param-sn" style="display:none;">
+                            <label>Own GPs that count</label>
+                            <input type="number" id="sim-sn-best-n" value="4" min="1" max="20" onchange="updateSimulator()">
                         </div>
                         <div class="form-field" id="sim-param-ss" style="display:none;">
                             <label>Bonus for beating someone above you</label>
@@ -1071,6 +1079,23 @@ include __DIR__ . '/../../private/templates/header.php';
                             </div>
                         </div>
                     </div>
+                    <div id="fields-<?= $sid ?>-secret_santa" class="scoring-fields" style="<?= $meta['scoring_system'] === 'secret_santa' ? '' : 'display:none;' ?>">
+                        <h4 class="subsection-title">🎁 Secret Santa Settings</h4>
+                        <p class="info-text"><?= htmlspecialchars($scoringSystems['secret_santa']['long_description']) ?></p>
+                        <div class="form-grid grid-4">
+                            <div class="form-field">
+                                <label>Min GPs to qualify</label>
+                                <input type="number" name="sn_thresh" value="<?= htmlspecialchars((string)($meta['min_races_threshold'] ?? 1)) ?>" min="0" max="50">
+                                <small>1 suits a casual season: one race is enough to be in it</small>
+                            </div>
+                            <div class="form-field">
+                                <label>Own GPs that count</label>
+                                <input type="number" name="sn_best_n" value="<?= (int)($meta['sn_best_n'] ?? 4) ?>" min="1" max="20">
+                                <small>Your best this many, plus the present</small>
+                            </div>
+                        </div>
+                        <p class="info-text">Make the draw on <a href="/admin/santa?season=<?= htmlspecialchars($sid) ?>">Secret Santa</a> before the first race.</p>
+                    </div>
                     <div id="fields-<?= $sid ?>-slipstream" class="scoring-fields" style="<?= $meta['scoring_system'] === 'slipstream' ? '' : 'display:none;' ?>">
                         <h4 class="subsection-title">💨 Slipstream Settings</h4>
                         <p class="info-text"><?= htmlspecialchars($scoringSystems['slipstream']['long_description']) ?></p>
@@ -1483,6 +1508,7 @@ const SIM_SEASON_RULES = <?= json_encode(array_map(fn($m) => [
     'eq_mode'           => $m['eq_mode'] ?? 'season',
     'form_window'       => (int)($m['form_window'] ?? 8),
     'ss_bonus'          => (float)($m['ss_bonus'] ?? 1.0),
+    'sn_best_n'         => (int)($m['sn_best_n'] ?? 4),
     'rc_show'           => (int)($m['rc_show'] ?? 1),
     'rc_beat'           => (int)($m['rc_beat'] ?? 3),
     'hn_hearts'         => (int)($m['hn_hearts'] ?? 3),
@@ -1517,6 +1543,7 @@ function onSimSelectionChange() {
         set('sim-eq-mode', r.eq_mode);
         set('sim-form-window', r.form_window);
         set('sim-ss-bonus', r.ss_bonus);
+        set('sim-sn-best-n', r.sn_best_n);
         set('sim-rc-show', r.rc_show); set('sim-rc-beat', r.rc_beat);
         set('sim-hn-hearts', r.hn_hearts); set('sim-hn-margin', r.hn_margin); set('sim-hn-creep', r.hn_creep);
     }
@@ -1560,6 +1587,7 @@ function updateSimulator() {
         'sim-param-form-w':   system === 'form',
         'sim-param-hn':       system === 'haunted',
         'sim-param-ss':       system === 'slipstream',
+        'sim-param-sn':       system === 'secret_santa',
         'sim-param-rc':       system === 'roll_call',
     };
     for (const [id, visible] of Object.entries(show)) {
@@ -1589,6 +1617,7 @@ function updateSimulator() {
     if (system === 'equaliser')         url += `&eq_mode=${val('sim-eq-mode')}`;
     if (system === 'form')              url += `&form_window=${val('sim-form-window')}`;
     if (system === 'slipstream')        url += `&ss_bonus=${val('sim-ss-bonus')}`;
+    if (system === 'secret_santa')      url += `&sn_best_n=${val('sim-sn-best-n')}`;
     if (system === 'roll_call')         url += `&rc_show=${val('sim-rc-show')}&rc_beat=${val('sim-rc-beat')}`;
     if (system === 'haunted')           url += `&hn_hearts=${val('sim-hn-hearts')}&hn_margin=${val('sim-hn-margin')}&hn_creep=${val('sim-hn-creep')}`;
 

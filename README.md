@@ -13,6 +13,7 @@ Built with PHP, SQLite, and vanilla JavaScript. No frameworks, no build step —
 - **GP result logging** with auto-incrementing GPID (`s03gp14`), smart character/kart auto-fill from each racer's last result, and a four-digit wall code that has to be entered at the Gameslab to prevent remote submissions
 - **Fourteen scoring systems**, picked per-season — GPScore™ (avg + attendance), Pre-Season, Cup-Based, Best-N GPs, Drop Worst, Perfect Hunt, Top 12 Unique Cups, Random Cup Draw, Black Box, **MONSTER HUNT** (XP-based RPG mode), **Bounty Hunter** (Elo-above-median collection), **Pari-Mutuel** (zero-sum ante and payout), and the relative **Positional Points** and **Head-to-Head** systems
 - **Slipstream** — a scoring system built to keep the table close: a point for every racer you beat in a GP, and a bonus when they were above you in the table on Monday. Your best three GPs of a week and your best three quarters of the weeks count.
+- **Secret Santa** — a casual holiday season: your best four GPs plus one present from your Secret Santa, drawn in one loop. The present is sealed at your first race and counts once you open it (with your profile code, on /secret-santa); who gave what is revealed at the awards night.
 - **Team seasons** — Roll Call: per week, a point for your team for racing and three for beating your own average. Teams are drawn from pots, newcomers join on their first race, and an automatic swap at halfway keeps it close. Built for a league where people come and go.
 - **OMKredits (Ω̈)** — fake money, earned by racing and by trading in duplicate stickers, spent at the OMK Exchange Counter on bribing the host and sponsoring broadcasts. Nothing bought changes a score.
 - **League in numbers** — totals, a calendar of every race day, and GPs and racers per month at `/league-in-numbers`.
@@ -246,6 +247,7 @@ Every season picks one of the fourteen. New systems plug into a registry in `gp_
 | `positional_points` | Positional Points | **Relative.** Each GP awards points by finish position on a fixed MK ladder (1st=15, 2nd=12, 3rd=10, 4th=9 …) — a win always banks the same regardless of margin. Aggregation knob: best-N nights / per-GP average / season sum. Min-GP eligibility gate. |
 | `head_to_head` | Head-to-Head | **Relative.** Score = win rate across every pairwise matchup (you beat everyone you finish above each GP). Margin-blind and attendance-fair; min-GP threshold filters small-sample flukes; ties break on total wins. |
 | `slipstream` | Slipstream | **Relative, with a catch-up.** A point for every racer you finish ahead of in a GP, plus a bonus (default 1) when they were above you in the table on Monday; the table is frozen for the week. Best 3 GPs of a week and the best three quarters of the weeks count. Ties: head to head, then points without the bonus. |
+| `secret_santa` | Secret Santa | **Holiday.** Best N GPs (default 4) plus one present: one GP score from your Secret Santa (their best of the season so far, or their career average if higher), sealed at your first race and counted once you open it. Newcomers get an OMK present worth the league average. |
 
 ---
 

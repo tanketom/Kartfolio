@@ -170,6 +170,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require_once __DIR__ . '/../private/includes/team_season.php';
             teamSeasonSync($pdo, preg_replace('/gp\d+$/', '', $gpid));
         } catch (Throwable $e) { error_log('team season: ' . $e->getMessage()); }
+        // Secret Santa: a present is sealed at each racer's first race (no-op otherwise).
+        try {
+            santaSync($pdo, preg_replace('/gp\d+$/', '', $gpid));
+        } catch (Throwable $e) { error_log('secret santa: ' . $e->getMessage()); }
         // OMKredits: pay the race weeks and settle any bribes this GP used up.
         try {
             require_once __DIR__ . '/../private/includes/settings.php';

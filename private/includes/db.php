@@ -356,6 +356,7 @@ try {
         "hn_pack_cost INTEGER DEFAULT 25", "hn_heart_cost INTEGER DEFAULT 25",
         "rc_show INTEGER DEFAULT 1", "rc_beat INTEGER DEFAULT 3", "rc_swap INTEGER DEFAULT 1",   // Roll Call
         "ss_bonus FLOAT DEFAULT 1.0",                                                // Slipstream: extra for beating someone above you
+        "sn_best_n INTEGER DEFAULT 4",                                               // Secret Santa: own GPs that count
     ] as $col) {
         try { $pdo->exec("ALTER TABLE season_meta ADD COLUMN $col"); } catch (PDOException $e) {}
     }
@@ -373,6 +374,30 @@ try {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
     $pdo->exec("CREATE INDEX IF NOT EXISTS idx_haunt_purchases ON haunt_purchases(season_id, id)");
+
+    // Secret Santa: the draw (one loop, giver -> giftee) and the presents, sealed
+    // at the giftee's first race. giver_id NULL = a present from the OMK (a
+    // newcomer outside the draw). opened_by: 'racer', or 'omk' when the season
+    // ended with it still wrapped.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS santa_draw (
+        season_id TEXT NOT NULL,
+        giver_id INTEGER NOT NULL,
+        giftee_id INTEGER NOT NULL,
+        drawn_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (season_id, giver_id),
+        UNIQUE (season_id, giftee_id)
+    )");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS santa_presents (
+        season_id TEXT NOT NULL,
+        giftee_id INTEGER NOT NULL,
+        giver_id INTEGER,
+        value INTEGER NOT NULL,
+        sealed_gpid TEXT NOT NULL,
+        sealed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        opened_at DATETIME,
+        opened_by TEXT,
+        PRIMARY KEY (season_id, giftee_id)
+    )");
 
     // Sticker Packs — Panini-style collection. Packs are granted (1 per GP
     // raced from the stickers_epoch setting onward + a one-time Founders

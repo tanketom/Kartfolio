@@ -12,6 +12,7 @@ require_once __DIR__ . '/../private/includes/settings.php';
 require_once __DIR__ . '/../private/includes/assets.php';
 
 $seasonId = getCurrentSeasonNumber();
+santaSyncIfNeeded($pdo, $seasonId);   // Secret Santa: seal presents earned since (no-op otherwise)
 if (isTeamSeason($pdo, $seasonId)) {
     require_once __DIR__ . '/../private/includes/team_season.php';
     teamSeasonSwapIfDue($pdo, $seasonId);   // the halfway swap, on its date, before anything reads the rosters
@@ -38,7 +39,7 @@ $ttMap = $isTerritory ? territoryMapPayload($pdo, $seasonId) : null;
 // Systems with their own panel in the map's slot: Kart Bingo's card wall and
 // The Price Is Right's price board. Everything they need comes from the season
 // cache; the standings below shrink to five like on Territory seasons.
-$signPanel = in_array($scoringSystem, ['kart_bingo', 'price_is_right', 'slipstream'], true) ? $scoringSystem : null;
+$signPanel = in_array($scoringSystem, ['kart_bingo', 'price_is_right', 'slipstream', 'secret_santa'], true) ? $scoringSystem : null;
 // A team season's panel is the team table, once there are teams to show.
 $signTeams = isTeamSeason($pdo, $seasonId) ? getTeamStandings($pdo, $seasonId) : [];
 if ($signTeams) $signPanel = 'teams';
@@ -156,6 +157,31 @@ while($row = $newsStmt->fetch()) {
             </div>
             <?php endforeach; ?>
             <div class="sp-hint">✓ raced this week: <?= (int)$rc['knobs']['show'] ?> point. ⭐ beat their number: <?= (int)$rc['knobs']['beat'] ?> points. The number beside each name is theirs to beat.</div>
+        </section>
+        <?php elseif ($signPanel === 'secret_santa'):
+            // Everyone under the tree: open presents first (biggest first), then wrapped, then not earned yet.
+            $snPresents = santaPresents($pdo, $seasonId);
+            $snOver = santaSeasonOver($rules);
+            $snPeople = array_unique(array_merge(array_keys(santaDraw($pdo, $seasonId)), array_keys($snPresents)));
+            $snState = fn($rid) => !isset($snPresents[$rid]) ? 2 : (($snOver || !empty($snPresents[$rid]['opened_at'])) ? 0 : 1);
+            usort($snPeople, fn($a, $b) => ($snState($a) <=> $snState($b)) ?: ((int)($snPresents[$b]['value'] ?? 0) <=> (int)($snPresents[$a]['value'] ?? 0)) ?: strcmp($names[$a] ?? '', $names[$b] ?? ''));
+            $snShown = array_slice($snPeople, 0, 16);
+            $snCount = [0, 0, 0]; foreach ($snPeople as $rid) $snCount[$snState($rid)]++; ?>
+        <section class="sign-panel sign-panel--santa">
+            <div class="sp-title"><h3>🎁 Secret Santa</h3><span><?= $snCount[0] ?> opened · <?= $snCount[1] ?> wrapped</span></div>
+            <?php if (!$snShown): ?>
+                <p class="sp-empty">The presents go under the tree when the draw is made.</p>
+            <?php else: ?>
+            <div class="sp-santa">
+                <?php foreach ($snShown as $rid): $st = $snState($rid); ?>
+                <div class="sp-gift sp-gift--<?= ['open', 'wrapped', 'none'][$st] ?>">
+                    <span class="b"><?= $st === 0 ? (int)$snPresents[$rid]['value'] : ($st === 1 ? '🎁' : '·') ?></span>
+                    <span class="n"><?= htmlspecialchars($names[$rid] ?? '') ?></span>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+            <div class="sp-hint">Race once and your present from your Secret Santa is sealed. It counts once you open it at /secret-santa: your best <?= santaKnobs((array)$rules)['best_n'] ?> GPs plus the present<?= count($snPeople) > count($snShown) ? '. ' . (count($snPeople) - count($snShown)) . ' more under the tree' : '' ?>.</div>
         </section>
         <?php elseif ($signPanel === 'slipstream'):
             // The table as it froze on Monday: anyone above you on it is worth more to you all week.

@@ -15,6 +15,7 @@ $ogSeason = getCurrentSeasonNumber();
 $ogSeasonName = trim((string)(getSeasonRules($pdo, $ogSeason)['season_name'] ?? ''));
 $ogTitle = getSetting($pdo, 'league_name', 'Kartfolio') . ' · ' . ($ogSeasonName !== '' ? $ogSeasonName : strtoupper($ogSeason));
 $ogBits = [];
+santaSyncIfNeeded($pdo, $ogSeason);   // Secret Santa: seal presents earned since (no-op otherwise)
 if (isTeamSeason($pdo, $ogSeason)) {
     // The halfway swap is made on its date by the first page that shows the teams.
     require_once __DIR__ . '/../private/includes/team_season.php';

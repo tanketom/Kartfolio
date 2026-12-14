@@ -163,7 +163,9 @@ CREATE TABLE IF NOT EXISTS season_meta (
     rc_beat INTEGER DEFAULT 3,
     rc_swap INTEGER DEFAULT 1,
     -- Slipstream: extra points for beating a racer who was above you on Monday
-    ss_bonus FLOAT DEFAULT 1.0
+    ss_bonus FLOAT DEFAULT 1.0,
+    -- Secret Santa: own GPs that count
+    sn_best_n INTEGER DEFAULT 4
 );
 
 -- The Real Monster Was Yourself: soul-coin purchases
@@ -177,6 +179,27 @@ CREATE TABLE IF NOT EXISTS haunt_purchases (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_haunt_purchases ON haunt_purchases(season_id, id);
+
+-- Secret Santa: the draw (one loop) and the presents, sealed at the giftee's first race
+CREATE TABLE IF NOT EXISTS santa_draw (
+    season_id TEXT NOT NULL,
+    giver_id INTEGER NOT NULL,
+    giftee_id INTEGER NOT NULL,
+    drawn_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (season_id, giver_id),
+    UNIQUE (season_id, giftee_id)
+);
+CREATE TABLE IF NOT EXISTS santa_presents (
+    season_id TEXT NOT NULL,
+    giftee_id INTEGER NOT NULL,
+    giver_id INTEGER,
+    value INTEGER NOT NULL,
+    sealed_gpid TEXT NOT NULL,
+    sealed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    opened_at DATETIME,
+    opened_by TEXT,
+    PRIMARY KEY (season_id, giftee_id)
+);
 
 -- AI Broadcast Archive
 CREATE TABLE IF NOT EXISTS recap_archive (

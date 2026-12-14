@@ -172,6 +172,47 @@ $ssNotes = scoringGpNotes($pdo, 's05', $ssGpid);
 $ok('the GP page says what each racer took from a GP', count($ssNotes) === count(seasonGpGroups($pdo, 's05')[$ssGpid]) && !array_filter($ssNotes, fn($n) => !in_array($n[0], ['bonus', 'plain', 'out'], true) || !str_starts_with($n[1], '💨')) && scoringGpNotes($pdo, 's01', 's01gp01') === []);
 $ok('the bonus setting is clamped to 0–5', slipstreamKnobs(['ss_bonus' => 99])['bonus'] === 5.0 && slipstreamKnobs(['ss_bonus' => -1])['bonus'] === 0.0 && slipstreamKnobs([])['bonus'] === 1.0);
 
+// ── Secret Santa ──
+echo "secret santa\n";
+$snBad = 0;
+for ($i = 0; $i < 300; $i++) { $l = santaDrawLoop(range(1, 3 + $i % 12)); if (!santaLoopValid($l)) $snBad++; }
+$ok('300 draws of 3 to 14 racers: always one loop, nobody draws themselves, no two give to each other', $snBad === 0);
+$ok('a draw of two is refused (it could only be a pair)', !santaLoopValid([1 => 2, 2 => 1]) && !santaLoopValid(santaLoopFromOrder([1, 2])));
+$ok('two loops are not one draw', !santaLoopValid([1 => 2, 2 => 3, 3 => 1, 4 => 5, 5 => 6, 6 => 4]));
+$ok('a present is the Santa\'s best GP so far, or their average if that is higher', santaPresentValue([40, 51, 38], 43.4, 40.0) === 51 && santaPresentValue([30], 43.6, 40.0) === 44 && santaPresentValue([], 43.4, 40.0) === 43);
+$ok('an OMK present is the league average', santaPresentValue([60], 50.0, 39.6, true) === 40);
+$snRow = fn($rid, $n, $pts, $when) => ['racer_id' => $rid, 'gpid' => sprintf('s09gp%02d', $n), 'gp_points' => $pts, 'race_date' => $when];
+$snRows = [$snRow(1, 1, 50, '2026-12-16 19:00:00'), $snRow(1, 2, 40, '2026-12-16 19:30:00'), $snRow(1, 3, 45, '2026-12-17 19:00:00'),
+           $snRow(1, 4, 30, '2026-12-18 19:00:00'), $snRow(1, 5, 55, '2026-12-19 19:00:00'), $snRow(2, 1, 35, '2026-12-16 19:00:00')];
+$snWrapped = santaFromRows($snRows, [1 => ['value' => 48, 'giver' => 3, 'sealed_gpid' => 's09gp01', 'opened_at' => null, 'opened_by' => null]], ['best_n' => 4], false);
+$ok('your best 4 GPs count (55, 50, 45, 40)', $snWrapped['racers'][1]['best'] === 190);
+$ok('a wrapped present does not count', $snWrapped['racers'][1]['score'] === 190 && $snWrapped['racers'][1]['present']['counts'] === false);
+$snOpen = santaFromRows($snRows, [1 => ['value' => 48, 'giver' => 3, 'sealed_gpid' => 's09gp01', 'opened_at' => '2026-12-17 20:00:00', 'opened_by' => 'racer']], ['best_n' => 4], false);
+$ok('an opened present counts', $snOpen['racers'][1]['score'] === 238);
+$ok('in the replay it counts from the first GP after the opening', end($snOpen['frames']['s09gp03'])['score'] !== null && $snOpen['frames']['s09gp03'][1]['score'] === 135.0 && $snOpen['frames']['s09gp04'][1]['score'] === 213.0);
+$ok('when the season is over every sealed present counts, opened or not', santaFromRows($snRows, [1 => ['value' => 48, 'giver' => 3, 'sealed_gpid' => 's09gp01', 'opened_at' => null, 'opened_by' => null]], ['best_n' => 4], true)['racers'][1]['score'] === 238);
+$ok('the last replay frame is the table', end($snOpen['frames'])[1]['score'] === (float)$snOpen['racers'][1]['score']);
+$snDraw = santaDraw($pdo, 's06'); $snPres = santaPresents($pdo, 's06');
+$snRaced = array_keys(getSeasonResultsByRacer($pdo, 's06'));
+$ok('fixture s06: the draw is one valid loop', santaLoopValid($snDraw));
+$ok('fixture s06: everyone who raced has a present, sealed at their first race', count($snPres) === count($snRaced) && !array_diff($snRaced, array_keys($snPres)));
+$snOutside = array_diff($snRaced, array_keys($snDraw));
+$ok('fixture s06: a racer outside the draw got an OMK present worth the league average', $snOutside && !array_filter($snOutside, fn($r) => $snPres[$r]['giver'] !== null || $snPres[$r]['value'] !== (int)round(hauntedGhostBase($pdo, 's06')['league'])));
+$ok('fixture s06: the archived season opened every present', !array_filter($snPres, fn($p) => empty($p['opened_at'])));
+$snFirstOk = true;
+foreach ($snPres as $gid => $p) {
+    if ($p['giver'] === null) continue;
+    $gidRows = getRacerSeasonRows($pdo, $gid, 's06'); usort($gidRows, fn($a, $b) => strcmp($a['race_date'], $b['race_date']) ?: strnatcmp($a['gpid'], $b['gpid']));
+    $first = $gidRows[0];
+    $pts = array_map(fn($r) => (int)$r['gp_points'], array_filter(getRacerSeasonRows($pdo, $p['giver'], 's06'), fn($r) => strcmp($r['race_date'], $first['race_date']) <= 0 || $r['gpid'] === $first['gpid']));
+    if ($p['value'] !== santaPresentValue($pts, hauntedGhostBase($pdo, 's06')['per'][$p['giver']] ?? null, hauntedGhostBase($pdo, 's06')['league'])) $snFirstOk = false;
+}
+$ok('fixture s06: each present is worth what its Santa had at the giftee\'s first race', $snFirstOk);
+$snBoard = leaderboardRows($pdo, 's06', 0);
+$snSeason = santaSeason($pdo, 's06', getSeasonRules($pdo, 's06'));
+$ok('the standings read the engine (best 4 + present)', $snBoard && !array_filter($snBoard, fn($r) => (int)$r['score'] !== $snSeason['racers'][(int)$r['id']]['best'] + (int)($snPres[(int)$r['id']]['value'] ?? 0)));
+$ok('the draw cannot be remade once a present is sealed', (function () use ($pdo) { try { santaMakeDraw($pdo, 's06', [1, 2, 3, 4]); return false; } catch (RuntimeException $e) { return true; } })());
+
 echo "omkredits\n";
 // A require behind a try/catch fails silently, so a wrong path never shows up as a broken page.
 $badRequires = [];
@@ -213,9 +254,12 @@ $ok('a GP the briber did not race leaves the bribe alone', count(array_filter(om
 omkAfterGpSaved($pdo, $omkGp);
 $ok('a GP the briber raced uses it up', !omkOpenBribes($pdo));
 omkBuyBribe($pdo, $omkR);
+// Measured as a change: the GPs saved above pay race weeks once the fixture's running
+// season has weeks after the OMKredits epoch, so the balance is no longer a round 100.
+$omkR2Before = omkBalance($pdo, $omkR2);
 omkBuyCounter($pdo, $omkR2, (int)omkOpenBribes($pdo)[0]['id']);
 $omkOpen = omkOpenBribes($pdo);
-$ok('a counter-bribe cancels it, costs both, and he keeps both', $omkOpen[0]['status'] === 'countered' && omkApplyBribes(['X' => 30, $omkOpen[0]['cup_name'] => 2], $omkOpen, [$omkR])[$omkOpen[0]['cup_name']] === 2 && str_contains((string)omkBribeLine($omkOpen, 'X', [$omkR]), 'keeping both') && omkBalance($pdo, $omkR2) === 85);
+$ok('a counter-bribe cancels it, costs both, and he keeps both', $omkOpen[0]['status'] === 'countered' && omkApplyBribes(['X' => 30, $omkOpen[0]['cup_name'] => 2], $omkOpen, [$omkR])[$omkOpen[0]['cup_name']] === 2 && str_contains((string)omkBribeLine($omkOpen, 'X', [$omkR]), 'keeping both') && omkBalance($pdo, $omkR2) === $omkR2Before - 15);
 omkAfterGpSaved($pdo, $omkGp);
 $ok('a countered bribe closes with the next GP', !omkOpenBribes($pdo));
 omkBuySponsor($pdo, $omkR);
@@ -505,7 +549,7 @@ echo "pages\n";
 $pages = [];
 foreach (glob("$root/public_html/*.php") as $f) $pages[basename($f, '.php')] = [];
 unset($pages['login'], $pages['logout']);
-$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
+$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06'], 'secret_santa' => ['', 'season=s06'], 'ceremony' => ['season=s06'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03', 'gp=s06gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'badges_overview' => ['season=s02'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
 $racerIds = $pdo->query("SELECT id FROM racers ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
 $renderer = tempnam(sys_get_temp_dir(), 'render'); file_put_contents($renderer, '<?php
 // Renders one page from the CLI. A page may exit() (a redirect, a "not found"),

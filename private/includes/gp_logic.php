@@ -377,6 +377,30 @@ function getScoringSystemRegistry(): array {
             'gp_notes'               => 'slipstreamGpNotes', // what each racer took from one GP, on the GP page
         ],
 
+        'secret_santa' => [
+            'name'                   => 'Secret Santa',
+            'icon'                   => '🎁',
+            'description'            => fn($rules) => 'Your best ' . santaKnobs((array)$rules)['best_n'] . ' GPs, plus one present from your Secret Santa',
+            'long_description'       => "A casual holiday season. Your score is your best " . SANTA_DEFAULT_BEST_N . " GPs (the number is a setting), plus one present. Everyone who raced last season is drawn into one loop, so each of you is someone's Secret Santa and nobody gives to the person giving to them. Your present is sealed at your first race: one GP score from your Secret Santa, their best GP of the season so far or their career average if that is higher. It only counts once you have opened it, with your profile code on the Secret Santa page; one nobody opened opens itself when the season ends. A newcomer gets a present from the OMK worth the league average. Who gave what is revealed at the awards night.",
+            'calculate'              => 'calculateSantaScore',
+            'breakdown'              => 'breakdownSanta',
+            'tooltip'                => 'tooltipSanta',
+            'display'                => 'displaySanta',
+            'banner'                 => 'bannerSanta',
+            'gp_notes'               => 'santaGpNotes',
+            'qualifies_by_threshold' => true,
+            'sort'                   => null,
+            'tiebreak'               => [
+                'metric' => fn($pdo, $rid, $season_id, $rules) => santaSeason($pdo, $season_id, (array)$rules)['racers'][(int)$rid]['top'] ?? 0,
+                'level'  => 'Level on points',
+                'ahead'  => 'best single GP',
+                'both'   => 'Level on points and best single GP',
+            ],
+            'whole_points'           => true,
+            'page'                   => '/secret-santa',
+            'page_label'             => 'Open your present',
+        ],
+
         'kart_bingo' => [
             'name'                   => 'Kart Bingo',
             'icon'                   => '🎱',
@@ -1557,6 +1581,8 @@ function progressiveSeasonReplay(PDO $pdo, string $system, string $season_id, ar
             return rollCallSeason($pdo, $season_id, $rules)['frames'];
         case 'slipstream':
             return slipstreamSeason($pdo, $season_id, $rules)['frames'];
+        case 'secret_santa':
+            return santaSeason($pdo, $season_id, $rules)['frames'];
     }
     return null;
 }
@@ -5000,3 +5026,6 @@ function tooltipEqualiser(array $c, $score): string {
     return sprintf('⚖️ %s = league avg %s − your distance %s (you average %s%s)', scoreNum($score), scoreNum($c['league_avg'] ?? 0), scoreNum($c['dist'] ?? 0), scoreNum($c['avg'] ?? 0), ($c['mode'] ?? 'season') === 'per_gp' ? ', judged per GP' : '');
 }
 
+// Secret Santa lives in its own file (the draw and the presents are writes); its
+// registry hooks are plain functions there.
+require_once __DIR__ . '/secret_santa.php';
