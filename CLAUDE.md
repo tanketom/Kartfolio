@@ -1263,7 +1263,8 @@ Cross-reference if you find half-implemented work:
   pinning an old story never pushes). Sending runs after the response via `pushLater()`
   (`fastcgi_finish_request`). A 404/410 deletes the subscription. Tested against the real FCM
   and Mozilla services with made-up subscriptions (both answered "unknown subscription", not a
-  signature or encryption error); delivery to a real phone is the user's test
+  signature or encryption error); delivery to a real phone and the code slips were confirmed
+  by the user on the live site, 14 Dec 2026
 - **Profile-code slips** — `/admin/code-slips`: issue codes to every active racer without one
   (or reissue chosen ones) and print them as slips with a QR code to `/secret-santa` in a
   Secret Santa season, else the racer's edit-profile page. The codes exist only in that POST
