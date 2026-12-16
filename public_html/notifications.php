@@ -14,8 +14,10 @@
 require_once __DIR__ . '/../private/includes/db.php';
 require_once __DIR__ . '/../private/includes/csrf.php';
 require_once __DIR__ . '/../private/includes/webpush.php';
+require_once __DIR__ . '/../private/includes/racer_session.php';
 
 $vapid = pushVapid();
+$me = omracerCurrent($pdo);   // logged in at OMRacer: link this device to them without a code
 $racers = $pdo->query("SELECT id, name FROM racers WHERE COALESCE(is_retired, 0) = 0 ORDER BY name ASC")->fetchAll(PDO::FETCH_KEY_PAIR);
 
 $pageTitle = 'Notifications';
@@ -45,9 +47,13 @@ include __DIR__ . '/../private/templates/header.php';
                 <label><input type="checkbox" name="topics[]" value="news" checked> 📰 New broadcasts</label>
                 <label><input type="checkbox" name="topics[]" value="santa" checked> 🎁 Your Secret Santa present is ready <small>(needs your name below)</small></label>
             </fieldset>
+            <?php if ($me): ?>
+            <input type="hidden" name="racer_id" value="<?= (int)$me['id'] ?>">
+            <p class="push-small">🪪 Logged in as <strong><?= htmlspecialchars($me['name']) ?></strong>: notifications on this device are linked to you, so a GP notification says where you finished.</p>
+            <?php else: ?>
             <fieldset>
                 <legend>Who are you? <small>(optional)</small></legend>
-                <p class="push-small">With your name and profile code, a GP notification tells you where you finished, and you hear when your Secret Santa present is ready.</p>
+                <p class="push-small">With your name and profile code, a GP notification tells you where you finished, and you hear when your Secret Santa present is ready. <a href="/omracer">Log in at OMRacer</a> and you can skip the code.</p>
                 <label for="push-who">Name</label>
                 <select id="push-who" name="racer_id">
                     <option value="">Rather not say</option>
@@ -56,6 +62,7 @@ include __DIR__ . '/../private/templates/header.php';
                 <label for="push-code">Profile code</label>
                 <input id="push-code" type="text" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
             </fieldset>
+            <?php endif; ?>
             <div class="push-buttons">
                 <button type="button" class="btn btn-primary" id="push-on">🔔 Turn on</button>
                 <button type="button" class="btn btn-secondary" id="push-test" hidden>Send me a test</button>

@@ -23,6 +23,7 @@ require_once __DIR__ . '/../private/includes/csrf.php';
 require_once __DIR__ . '/../private/includes/throttle.php';
 require_once __DIR__ . '/../private/includes/profile_codes.php';
 require_once __DIR__ . '/../private/includes/stickers.php';
+require_once __DIR__ . '/../private/includes/racer_session.php';
 
 $seasonId = getCurrentSeasonNumber();
 if (preg_match('/^s[0-9]{2}$/', (string)($_GET['season'] ?? ''))) $seasonId = $_GET['season'];
@@ -46,9 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isHaunted) {
         $flash = 'Pick your name and something to buy.';
     } elseif (!throttleAllow($pdo, 'haunt_shop', 10, 10)) {
         $flash = 'Too many attempts from this connection. Wait ten minutes and try again.';
-    } elseif (!profileHasCode($pdo, $rid)) {
+    } elseif (!omracerIs($pdo, $rid) && !profileHasCode($pdo, $rid)) {
         $flash = $names[$rid] . " has no profile code yet — the commissioner issues them on the racers page.";
-    } elseif (!profileCodeCheck($pdo, $rid, (string)($_POST['code'] ?? ''))) {
+    } elseif (!omracerIs($pdo, $rid) && !profileCodeCheck($pdo, $rid, (string)($_POST['code'] ?? ''))) {
         $flash = "That code doesn't match.";
     } else {
         $pdo->exec('BEGIN IMMEDIATE');
@@ -213,7 +214,7 @@ $log = array_reverse($s['events']);
                 <option value="pack">A sticker pack (<?= $k['pack_cost'] ?>)</option>
                 <option value="heart">A heart back (<?= $k['heart_cost'] ?>)</option>
             </select>
-            <input type="text" name="code" required placeholder="Profile code" autocapitalize="characters" spellcheck="false">
+            <input type="text" name="code" placeholder="Profile code (not needed when logged in at OMRacer)" autocapitalize="characters" spellcheck="false">
             <button type="submit" class="btn btn-primary">Buy</button>
         </form>
     </section>

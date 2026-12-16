@@ -16,11 +16,13 @@ requireModule($pdo, 'omk');   // Admin → Modules
 require_once __DIR__ . '/../private/includes/csrf.php';
 require_once __DIR__ . '/../private/includes/throttle.php';
 require_once __DIR__ . '/../private/includes/profile_codes.php';
+require_once __DIR__ . '/../private/includes/racer_session.php';   // logged in at OMRacer = account open
 require_once __DIR__ . '/../private/includes/omk.php';
 require_once __DIR__ . '/../private/includes/card_rendering.php';   // racerCardTier(): no renting what you have earned
 if (session_status() === PHP_SESSION_NONE) kartfolioSessionStart();
 
 $names = racerNamesMap($pdo);
+$me = omracerCurrent($pdo);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     verify_csrf();
@@ -45,7 +47,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             session_regenerate_id(true);
             $_SESSION['omk_counter'] = ['racer' => $rid, 'until' => time() + OMK_COUNTER_MINUTES * 60];
         }
-    } elseif (!omkCounterIsOpen($_SESSION, $rid, time())) {
+    } elseif (!omkCounterIsOpen($_SESSION, $rid, time()) && !($me && $me['id'] === $rid)) {
         $msg = 'Enter your profile code first.';
     } elseif (!in_array($action, ['trade', 'bribe', 'counter', 'sponsor', 'gold', 'offset', 'founder', 'loot', 'rental', 'hype', 'billboard'], true)) {
         $msg = 'Pick what you came for.';
@@ -118,6 +120,7 @@ unset($_SESSION['omk_flash']);
 
 $racerId = (int)($_GET['racer'] ?? 0);
 if (!isset($names[$racerId])) $racerId = 0;
+if ($racerId === 0 && $me) $racerId = $me['id'];   // logged in at OMRacer: straight to your own account
 
 $roster = $pdo->query("SELECT id, name FROM racers WHERE COALESCE(is_retired, 0) = 0 ORDER BY name COLLATE NOCASE ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 $bribes = omkOpenBribes($pdo);
@@ -126,14 +129,15 @@ $queue = omkSponsorQueue($pdo);
 
 // The account: only once this racer's code has opened it in this session. Nothing
 // about their balance or collection is read before that.
-$open = omkCounterIsOpen($_SESSION, $racerId, time());
+$viaLogin = $me !== null && $me['id'] === $racerId;
+$open = omkCounterIsOpen($_SESSION, $racerId, time()) || $viaLogin;
 $hasCode = $racerId ? profileHasCode($pdo, $racerId) : false;
 $dupes = []; $fav = null; $balance = 0; $copiesHeld = 0; $mostOfOne = 0; $counterable = []; $myBribe = null; $mySponsor = false;
 $goldUntil = 0; $myLols = []; $myFounder = null; $myPlate = null; $rentalUntil = 0; $isHolo = false; $hypeLeft = 0; $billboardUntil = 0;
 $founders = omkFounders($pdo);
 $billboards = omkBillboards($pdo);
 if ($open) {
-    $_SESSION['omk_counter']['until'] = time() + OMK_COUNTER_MINUTES * 60;   // still at the counter
+    if (!$viaLogin) $_SESSION['omk_counter']['until'] = time() + OMK_COUNTER_MINUTES * 60;   // still at the counter
     $dupes = omkDuplicates($pdo, $racerId);
     $fav = omkFavouredCup($pdo, $racerId);
     $balance = omkBalance($pdo, $racerId);
@@ -202,6 +206,7 @@ include __DIR__ . '/../private/templates/header.php';
             <input type="text" id="omk-code-input" name="code" required autofocus placeholder="Profile code" autocapitalize="characters" spellcheck="false">
             <button type="submit" class="btn btn-primary btn-sm">Open my account</button>
         </form>
+        <p class="omk-note">Or <a href="/omracer?r=<?= $racerId ?>">log in at OMRacer</a> and the counter opens by itself.</p>
         <?php else: ?>
         <p class="omk-note"><?= htmlspecialchars($names[$racerId]) ?> has no profile code yet. A commissioner issues them on the racers page.</p>
         <?php endif; ?>
@@ -216,7 +221,11 @@ include __DIR__ . '/../private/templates/header.php';
                 <div class="omk-balance"><?= omkFormatHtml($balance) ?></div>
                 <div class="omk-note"><?= htmlspecialchars($names[$racerId]) ?>'s balance</div>
             </div>
+            <?php if ($viaLogin): ?>
+            <a class="btn btn-secondary btn-sm" href="/omracer">🪪 Logged in as <?= htmlspecialchars($me['name']) ?></a>
+            <?php else: ?>
             <button type="submit" name="action" value="leave" class="btn btn-secondary btn-sm" formnovalidate>Leave the counter</button>
+            <?php endif; ?>
         </section>
 
         <section class="omk-card">

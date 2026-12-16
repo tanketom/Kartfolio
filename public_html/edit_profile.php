@@ -24,6 +24,8 @@ if (!$racer) {
 }
 
 $hasCode = profileHasCode($pdo, $racerId);
+require_once __DIR__ . '/../private/includes/racer_session.php';
+$viaLogin = omracerIs($pdo, $racerId);   // logged in at OMRacer as this racer: no code to type
 $error = ''; $saved = false;
 $nickname    = (string)($racer['nickname'] ?? '');
 $catchphrase = (string)($racer['catchphrase'] ?? '');
@@ -38,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'There is no profile code for ' . $racer['name'] . ' yet. Ask the commissioner for one.';
     } elseif (!throttleAllow($pdo, 'profile_edit', 10, 10)) {
         $error = 'Too many attempts from this connection. Wait ten minutes and try again.';
-    } elseif (!profileCodeCheck($pdo, $racerId, (string)($_POST['code'] ?? ''))) {
+    } elseif (!$viaLogin && !profileCodeCheck($pdo, $racerId, (string)($_POST['code'] ?? ''))) {
         $error = "That code doesn't match. Check it with the commissioner.";
     } else {
         $pdo->prepare("UPDATE racers SET nickname = ?, catchphrase = ? WHERE id = ?")
@@ -88,11 +90,15 @@ include __DIR__ . '/../private/templates/header.php';
                        value="<?= htmlspecialchars($catchphrase) ?>" placeholder="Orange you glad I didn't throw banana?">
             </label>
 
+            <?php if ($viaLogin): ?>
+            <p class="profile-edit-note">🪪 Logged in at <a href="/omracer">OMRacer</a> as <?= htmlspecialchars($racer['name']) ?>, so no code is needed.</p>
+            <?php else: ?>
             <label class="profile-edit-field profile-edit-field--code">
                 <span>Your profile code</span>
                 <input type="text" name="code" required inputmode="text" autocapitalize="characters"
                        spellcheck="false" placeholder="ABC-234">
             </label>
+            <?php endif; ?>
 
             <p class="profile-edit-note">
                 These show on your profile and trading card, and the broadcasts use your nickname.

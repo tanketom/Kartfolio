@@ -16,6 +16,7 @@ require_once __DIR__ . '/../private/includes/gp_logic.php';
 require_once __DIR__ . '/../private/includes/csrf.php';
 require_once __DIR__ . '/../private/includes/throttle.php';
 require_once __DIR__ . '/../private/includes/profile_codes.php';
+require_once __DIR__ . '/../private/includes/racer_session.php';
 
 $seasonId = getCurrentSeasonNumber();
 if (preg_match('/^s[0-9]{2}$/', (string)($_GET['season'] ?? ''))) $seasonId = $_GET['season'];
@@ -25,17 +26,19 @@ $names = racerNamesMap($pdo);
 if ($isSanta) santaSyncIfNeeded($pdo, $seasonId);
 
 $flash = ''; $flashOk = false; $peek = null;
+$me = omracerCurrent($pdo);   // logged in at OMRacer: your own present needs no code
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isSanta) {
     verify_csrf();
     $rid = (int)($_POST['racer_id'] ?? 0);
     $action = (string)($_POST['action'] ?? '');
+    $viaLogin = $me !== null && $me['id'] === $rid;
     if (!in_array($action, ['open', 'peek'], true) || !isset($names[$rid])) {
         $flash = 'Pick your name first.';
     } elseif (!throttleAllow($pdo, 'santa', 10, 10)) {
         $flash = 'Too many attempts from this connection. Wait ten minutes and try again.';
-    } elseif (!profileHasCode($pdo, $rid)) {
+    } elseif (!$viaLogin && !profileHasCode($pdo, $rid)) {
         $flash = $names[$rid] . ' has no profile code yet. The commissioner issues them on the racers page.';
-    } elseif (!profileCodeCheck($pdo, $rid, (string)($_POST['code'] ?? ''))) {
+    } elseif (!$viaLogin && !profileCodeCheck($pdo, $rid, (string)($_POST['code'] ?? ''))) {
         $flash = "That code doesn't match.";
     } elseif ($action === 'open') {
         $p = santaPresents($pdo, $seasonId)[$rid] ?? null;
@@ -175,6 +178,15 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
     <?php if (!$s['over'] && $draw && !$revealed): ?>
     <section class="card santa-form-card">
         <h2 class="card-header">Who am I Secret Santa for?</h2>
+        <?php if ($me && isset($draw[$me['id']])): ?>
+        <form method="POST" class="santa-form santa-form--me">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="peek">
+            <input type="hidden" name="racer_id" value="<?= (int)$me['id'] ?>">
+            <p class="santa-small">Logged in as <?= htmlspecialchars($me['name']) ?>.</p>
+            <button type="submit" class="btn btn-secondary">🤫 Tell me</button>
+        </form>
+        <?php else: ?>
         <form method="POST" class="santa-form" autocomplete="off">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="peek">
@@ -188,6 +200,7 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
             <input id="santa-peek-code" type="text" name="code" required autocapitalize="characters" spellcheck="false">
             <button type="submit" class="btn btn-secondary">🤫 Tell me</button>
         </form>
+        <?php endif; ?>
     </section>
     <?php endif; ?>
 
@@ -212,9 +225,12 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
         <input type="hidden" name="racer_id" id="santa-open-rid" value="<?= (int)($openFor ?? 0) ?>">
         <div class="santa-dialog-gift" aria-hidden="true">🎁</div>
         <h2 id="santa-open-title"><?= $openFor !== null ? 'Open ' . htmlspecialchars($names[$openFor] ?? '') . '’s present' : 'Open the present' ?></h2>
-        <p class="santa-dialog-lead">Is it yours? Enter your profile code to open it. It counts from the moment it is open.</p>
-        <label for="santa-open-code">Profile code</label>
-        <input id="santa-open-code" type="text" name="code" required autocapitalize="characters" spellcheck="false" inputmode="text">
+        <p class="santa-dialog-lead" id="santa-open-lead">Is it yours? Enter your profile code to open it. It counts from the moment it is open.</p>
+        <div id="santa-open-codefield" class="santa-dialog-codefield">
+            <label for="santa-open-code">Profile code</label>
+            <input id="santa-open-code" type="text" name="code" required autocapitalize="characters" spellcheck="false" inputmode="text">
+            <p class="santa-small">Or <a href="/omracer">log in at OMRacer</a> and skip the code.</p>
+        </div>
         <p class="santa-dialog-error" id="santa-open-error" role="alert"><?= htmlspecialchars($openErr) ?></p>
         <div class="santa-dialog-buttons">
             <button type="submit" class="btn btn-primary">🎁 Open it</button>
@@ -240,15 +256,20 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
     document.querySelectorAll('.santa-dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
     document.querySelectorAll('.santa-dialog').forEach(d => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 
+    const ME = <?= jsonForScript($me ? $me['id'] : null) ?>;
     function openPrompt(tile, err) {
         if (!openDlg) return;
+        const mine = ME !== null && String(ME) === tile.dataset.rid;   // logged in at OMRacer: no code
         document.getElementById('santa-open-rid').value = tile.dataset.rid;
-        document.getElementById('santa-open-title').textContent = 'Open ' + tile.dataset.name + '’s present';
+        document.getElementById('santa-open-title').textContent = mine ? 'Your present' : 'Open ' + tile.dataset.name + '’s present';
+        document.getElementById('santa-open-lead').textContent = mine ? 'It is yours. Open it and it counts from now.' : 'Is it yours? Enter your profile code to open it. It counts from the moment it is open.';
         document.getElementById('santa-open-error').textContent = err || '';
         const code = document.getElementById('santa-open-code');
+        code.required = !mine;
+        document.getElementById('santa-open-codefield').hidden = mine;
         if (!err) code.value = '';
         show(openDlg);
-        code.focus();
+        (mine ? openDlg.querySelector('button[type=submit]') : code).focus();
     }
     function openInfo(tile) {
         const name = tile.dataset.name, st = tile.dataset.state;

@@ -41,6 +41,12 @@ function profileCodeIssue(PDO $pdo, int $racerId): string {
     $code = profileCodeGenerate();
     $pdo->prepare("UPDATE racers SET profile_code_hash = ? WHERE id = ?")
         ->execute([password_hash(profileCodeNormalize($code), PASSWORD_DEFAULT), $racerId]);
+    // A new code also logs the racer out of OMRacer everywhere (racer_session.php):
+    // a leaked code is cancelled together with whatever it was used to open.
+    try {
+        $pdo->prepare("UPDATE racers SET session_gen = COALESCE(session_gen, 0) + 1 WHERE id = ?")->execute([$racerId]);
+        $pdo->prepare("DELETE FROM racer_logins WHERE racer_id = ?")->execute([$racerId]);
+    } catch (PDOException $e) { error_log('profile code: ' . $e->getMessage()); }
     return $code;
 }
 

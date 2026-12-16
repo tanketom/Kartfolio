@@ -14,6 +14,10 @@ require_once __DIR__ . '/../includes/assets.php';
 // Get settings
 global $pdo;
 initializeSettings($pdo);
+// OMRacer: the racer logged in on this browser, for the badge in the nav. Read
+// here, before any output, because a remember-me cookie may need refreshing.
+require_once __DIR__ . '/../includes/racer_session.php';
+$omracerMe = omracerCurrent($pdo);
 $leagueName = getSetting($pdo, 'league_name', 'Kartfolio');
 $primaryColor = getSetting($pdo, 'primary_color', '#E60012');
 $currentSeasonTag = strtoupper(getCurrentSeasonNumber());
@@ -124,6 +128,7 @@ if (isset($_SESSION['is_admin']) && $_SESSION['is_admin'] === true) {
             </div>
 
             <a href="/season-archives">Hall of Fame</a>
+            <a href="/omracer" class="nav-omracer<?= $omracerMe ? ' is-in' : '' ?>"><?= $omracerMe ? '🪪 ' . htmlspecialchars($omracerMe['name']) : '🪪 Log in' ?></a>
 
             <?php if (isset($_SESSION['is_admin']) && $_SESSION['is_admin'] === true): ?>
                 <div class="admin-pill">

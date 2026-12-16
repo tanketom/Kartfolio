@@ -3,9 +3,8 @@
  * Profile-code slips — /admin/code-slips
  *
  * Issue profile codes in one go and print them as slips to cut out and hand
- * round: name, code, and a QR code that opens the page the code is for (the
- * Secret Santa page during a Secret Santa season, otherwise the racer's own
- * "edit my profile" page). Ticked by default: active racers who have no code.
+ * round: name, code, and a QR code that opens the OMRacer login with the
+ * racer's name already chosen. Ticked by default: active racers who have no code.
  * Ticking someone who has one issues a new code and cancels the old.
  *
  * Only the bcrypt hash is ever stored, so the printed page is the one chance to
@@ -31,7 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
     $want = array_flip(array_map('intval', (array)($_POST['racer'] ?? [])));
     foreach ($racers as $r) {
         if (!isset($want[(int)$r['id']])) continue;
-        $path = $santa ? '/secret-santa' : '/edit-profile/' . (int)$r['id'];
+        $path = '/omracer?r=' . (int)$r['id'];   // the OMRacer login, with the name already chosen
         $slips[] = ['name' => $r['name'], 'code' => profileCodeIssue($pdo, (int)$r['id']), 'url' => siteUrl($path), 'path' => $path];
     }
 }
@@ -72,7 +71,7 @@ if ($slips): ?>
         <div class="name"><?= htmlspecialchars($s['name']) ?></div>
         <img src="https://api.qrserver.com/v1/create-qr-code/?size=168x168&margin=0&data=<?= rawurlencode($s['url']) ?>" alt="QR code for <?= htmlspecialchars($s['path']) ?>">
         <div class="code"><?= htmlspecialchars($s['code']) ?></div>
-        <div class="use"><?= $santa ? 'Open your Secret Santa present, ' : '' ?>edit your nickname and catchphrase, and use the OMK Exchange. Keep it to yourself; ask for a new one if it gets out.</div>
+        <div class="use">Scan to log in at OMRacer: <?= $santa ? 'your Secret Santa present, ' : '' ?>the OMK Exchange, your profile and notifications. Keep the code to yourself; ask for a new one if it gets out.</div>
     </div>
 <?php endforeach; ?>
 </div>
@@ -91,7 +90,7 @@ $missing = count(array_filter($racers, fn($r) => (string)$r['profile_code_hash']
         <p class="admin-page-sub"><?= $missing ?> of <?= count($racers) ?> active racers have no profile code<?= $santa ? '. They need one to open their Secret Santa present' : '' ?>.</p>
     </div>
     <section class="audit-section">
-        <p class="audit-blurb">Ticked: everyone without a code. Ticking someone who already has one gives them a new code and cancels the old one. The next page shows the codes once, as slips to print and cut out. Each has a QR code to <?= $santa ? 'the Secret Santa page' : 'their own profile' ?>; the code itself is never in the QR.</p>
+        <p class="audit-blurb">Ticked: everyone without a code. Ticking someone who already has one gives them a new code and cancels the old one. The next page shows the codes once, as slips to print and cut out. Each has a QR code to the OMRacer login with their name already chosen; the code itself is never in the QR.</p>
         <form method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="issue">

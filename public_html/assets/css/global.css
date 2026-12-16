@@ -2414,3 +2414,7 @@ select, textarea {
 .racer-portrait--hat { position: relative; overflow: visible; }
 .racer-portrait--hat > img:first-child { position: relative; z-index: 1; }
 .racer-portrait .santa-hat { position: absolute; z-index: 2; width: 62%; height: auto; top: -24%; right: -14%; transform: rotate(18deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+
+/* OMRacer: who is logged in on this browser, in the nav */
+.main-nav .nav-omracer { white-space: nowrap; }
+.main-nav .nav-omracer.is-in { background: rgba(255, 255, 255, .18); border-radius: 999px; padding: 4px 10px; }

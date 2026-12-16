@@ -13,6 +13,7 @@ require_once __DIR__ . '/../../private/includes/csrf.php';
 require_once __DIR__ . '/../../private/includes/throttle.php';
 require_once __DIR__ . '/../../private/includes/profile_codes.php';
 require_once __DIR__ . '/../../private/includes/webpush.php';
+require_once __DIR__ . '/../../private/includes/racer_session.php';
 
 header('Content-Type: application/json; charset=utf-8');
 $reply = function (int $code, array $body) { http_response_code($code); echo json_encode($body); exit; };
@@ -35,7 +36,7 @@ if ($action === 'unsubscribe') {
 if ($action === 'subscribe') {
     $topics = array_map('strval', (array)($_POST['topics'] ?? []));
     $racerId = (int)($_POST['racer_id'] ?? 0) ?: null;
-    if ($racerId !== null) {
+    if ($racerId !== null && !omracerIs($pdo, $racerId)) {
         if (!profileHasCode($pdo, $racerId)) $reply(400, ['ok' => false, 'error' => 'That racer has no profile code yet. Turn notifications on without a name, or ask for a code.']);
         if (!profileCodeCheck($pdo, $racerId, (string)($_POST['code'] ?? ''))) $reply(403, ['ok' => false, 'error' => "That code doesn't match."]);
     }

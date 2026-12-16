@@ -1273,9 +1273,24 @@ Cross-reference if you find half-implemented work:
   and Mozilla services with made-up subscriptions (both answered "unknown subscription", not a
   signature or encryption error); delivery to a real phone and the code slips were confirmed
   by the user on the live site, 14 Dec 2026
+- **OMRacer** — `/omracer` (`omracer.php`, `private/includes/racer_session.php`): a racer logs
+  in once with their profile code and every page that asks for it knows them
+  (`omracerCurrent()` / `omracerIs()`): Secret Santa (own present opens with one tap, giftee
+  without a code), the OMK Exchange (their account opens by itself; `omkCounterIsOpen()` is
+  unchanged and still covers a typed code), edit-profile, the soul shop and `/api/push`
+  (notifications link to them). Acting for ANOTHER racer still needs that racer's code. A
+  plain login is the browser session and ends after `OMRACER_IDLE_SECONDS` (2 h) unused, so
+  the Gameslab tablet does not stay logged in; "remember me on this phone" sets the
+  `omracer` cookie (`<login id>.<random token>`, HttpOnly, Secure, SameSite=Lax, 30 days) and
+  only `sha256(token)` is stored in `racer_logins`. `racers.session_gen` is copied into each
+  session and login; bumping it ("Log out everywhere", or `profileCodeIssue()`) ends them all.
+  The page holds six boxes: Secret Santa, OMKredits (balance, last five ledger lines),
+  profile, notifications (devices linked), stickers and card, the season so far. The nav shows
+  "🪪 Name" or "🪪 Log in"; header.php reads the login before any output because a
+  remember-me cookie may be refreshed. The code slips' QR now opens `/omracer?r=<id>` with the
+  name chosen, never the code
 - **Profile-code slips** — `/admin/code-slips`: issue codes to every active racer without one
-  (or reissue chosen ones) and print them as slips with a QR code to `/secret-santa` in a
-  Secret Santa season, else the racer's edit-profile page. The codes exist only in that POST
+  (or reissue chosen ones) and print them as slips with a QR code to the OMRacer login. The codes exist only in that POST
   response; the QR carries the page address, never the code
 - **Slipstream and Secret Santa badges** — `slipstreamBadgeFacts()` (gp_logic.php) and
   `santaBadgeFacts()` (secret_santa.php), merged into `badgeSeasonContext()['seasonFacts']`

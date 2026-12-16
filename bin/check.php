@@ -231,6 +231,20 @@ $hatRid = (int)array_key_first(getSeasonResultsByRacer($pdo, 's06'));
 $ok('a Secret Santa season puts a hat on the card, and no other season does', str_contains(renderRacerCard($pdo, $hatRid, 's06'), 'class="tc-hat"') && !str_contains(renderRacerCard($pdo, $hatRid, 's05'), 'tc-hat') && santaHats($pdo, 's06') && !santaHats($pdo, 's05'));
 $ok('the badges reach the profile', (function () use ($pdo, $snGen) { foreach (getRacerBadges($pdo, $snGen[0], 's06') as $b) if ($b['title'] === 'Most Generous Santa') return true; return false; })());
 
+// ── OMRacer logins ──
+echo "omracer\n";
+require_once __DIR__ . '/../private/includes/racer_session.php';
+$omrRid = (int)$pdo->query("SELECT id FROM racers ORDER BY id LIMIT 1")->fetchColumn();
+$omrGen = fn() => (int)$pdo->query("SELECT COALESCE(session_gen, 0) FROM racers WHERE id = $omrRid")->fetchColumn();
+$pdo->prepare("INSERT INTO racer_logins (racer_id, token_hash, gen, expires_at) VALUES (?, ?, ?, ?)")->execute([$omrRid, hash('sha256', 'x'), $omrGen(), date('Y-m-d H:i:s', time() + 3600)]);
+$omrBefore = $omrGen();
+omracerLogoutEverywhere($pdo, $omrRid);
+$ok('log out everywhere ends every session and remembered login', $omrGen() === $omrBefore + 1 && (int)$pdo->query("SELECT COUNT(*) FROM racer_logins WHERE racer_id = $omrRid")->fetchColumn() === 0);
+$omrBefore = $omrGen();
+profileCodeIssue($pdo, $omrRid);
+$ok('a new profile code logs the racer out everywhere too', $omrGen() === $omrBefore + 1);
+$ok('the login is never in the page or a cookie as the code: only a hash of the remember token is stored', !preg_match('/token(?!_hash)/', implode(',', array_column($pdo->query("PRAGMA table_info(racer_logins)")->fetchAll(PDO::FETCH_ASSOC), 'name'))));
+
 // ── Push notifications ──
 echo "push\n";
 require_once __DIR__ . '/../private/includes/webpush.php';
@@ -590,7 +604,7 @@ echo "pages\n";
 $pages = [];
 foreach (glob("$root/public_html/*.php") as $f) $pages[basename($f, '.php')] = [];
 unset($pages['login'], $pages['logout']);
-$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06'], 'secret_santa' => ['', 'season=s06'], 'ceremony' => ['season=s06'], 'notifications' => [''], 'badges_overview' => ['season=s02', 'season=s05', 'season=s06'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03', 'gp=s06gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
+$variants = ['teams' => ['', 'season=s04'], 'index' => ['', 'season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06', 'anniversary=1'], 'vertical' => ['', 'anniversary=1'], 'racer' => ['id=1', 'id=2'], 'scoring' => ['season=s01', 'season=s02', 'season=s03', 'season=s04', 'season=s05', 'season=s06'], 'secret_santa' => ['', 'season=s06'], 'ceremony' => ['season=s06'], 'notifications' => [''], 'omracer' => ['', 'r=1'], 'badges_overview' => ['season=s02', 'season=s05', 'season=s06'], 'stats' => ['', 'season=s01', 'season=s02', 'season=all'], 'timeline_gp' => ['gp=s02gp01', 'gp=s05gp03', 'gp=s06gp01'], 'cup_detail' => ['cup=mushroom'], 'view_season_report' => ['season=s01', 'season=s02'], 'animate_season' => ['season=s02'], 'wrapped' => ['racer=1'], 'season_chart' => ['season=s02', 'season=s05'], 'mh_dashboard' => ['season=s02'], 'rank_graphic' => ['season=s02'], 'yearbook' => ['', 'season=s01', 'season=s02'], 'cup_mastery' => ['season=s02'], 'territory' => ['', 'season=s01', 'season=s02', 'season=zz'], 'predictions' => [''], 'season' => null];
 $racerIds = $pdo->query("SELECT id FROM racers ORDER BY id LIMIT 2")->fetchAll(PDO::FETCH_COLUMN);
 $renderer = tempnam(sys_get_temp_dir(), 'render'); file_put_contents($renderer, '<?php
 // Renders one page from the CLI. A page may exit() (a redirect, a "not found"),

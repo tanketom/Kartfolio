@@ -189,6 +189,19 @@ try {
     // catchphrase. Only the bcrypt hash is stored; the admin sees the plain
     // code once, when it is generated (/admin/racers).
     try { $pdo->exec("ALTER TABLE racers ADD COLUMN profile_code_hash TEXT"); } catch (PDOException $e) {}
+    // OMRacer logins (racer_session.php): session_gen ends every session at once;
+    // racer_logins holds the SHA-256 of each "remember me" token.
+    try { $pdo->exec("ALTER TABLE racers ADD COLUMN session_gen INTEGER DEFAULT 0"); } catch (PDOException $e) {}
+    $pdo->exec("CREATE TABLE IF NOT EXISTS racer_logins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        racer_id INTEGER NOT NULL,
+        token_hash TEXT NOT NULL,
+        gen INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        last_seen DATETIME,
+        expires_at DATETIME NOT NULL
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_racer_logins_racer ON racer_logins(racer_id)");
 
     // Driver of the Week: one vote per predictor per week. The ballot is cast
     // on the fantasy form, so it reuses fantasy_predictors as the voter — a

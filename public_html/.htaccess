@@ -76,6 +76,7 @@ RewriteRule ^about$ about.php [L,QSA]
 RewriteRule ^new-here$ new_here.php [L,QSA]
 RewriteRule ^secret-santa$ secret_santa.php [L,QSA]
 RewriteRule ^notifications$ notifications.php [L,QSA]
+RewriteRule ^omracer$ omracer.php [L,QSA]
 RewriteRule ^manifest\.webmanifest$ manifest.php [L]
 RewriteRule ^map$ map.php [L,QSA]
 # /uml described the CODE, not the league — it lives with the admin tools now.

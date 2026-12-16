@@ -12,8 +12,21 @@ CREATE TABLE IF NOT EXISTS racers (
     catchphrase TEXT,
     in_mikkoliiga BOOLEAN DEFAULT 0,
     is_retired BOOLEAN DEFAULT 0,
-    profile_code_hash TEXT             -- bcrypt of the racer's self-service profile code
+    profile_code_hash TEXT,            -- bcrypt of the racer's self-service profile code
+    session_gen INTEGER DEFAULT 0      -- bumped to log the racer out everywhere (OMRacer)
 );
+
+-- OMRacer "remember me" logins: only the SHA-256 of each token is stored
+CREATE TABLE IF NOT EXISTS racer_logins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    racer_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL,
+    gen INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_seen DATETIME,
+    expires_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_racer_logins_racer ON racer_logins(racer_id);
 
 -- Final placements per archived season, snapshotted at archive time. Immutable.
 CREATE TABLE IF NOT EXISTS season_placements (
