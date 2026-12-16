@@ -354,6 +354,16 @@ $ok('a foil rental is a week, shown on the profile card and never on the printed
     && str_contains(renderRacerCard($pdo, $omkR, 's01', 1.0, true), 'tc-stamp--rental') && !str_contains(renderRacerCard($pdo, $omkR, 's01', 1.0), 'tc-stamp--rental'));
 $omkU1 = omkBuyBillboard($pdo, $omkR, $omkT0);
 $ok('a billboard is a day, one slide per racer however many bought', $omkU1 === $omkT0 + 86400 && omkBuyBillboard($pdo, $omkR, $omkT0) === $omkT0 + 2 * 86400 && count(array_filter(omkBillboards($pdo), fn($b) => (int)$b['racer_id'] === $omkR)) === 1);
+omkEntry($pdo, $omkR, 100, 'gift', 'x'); omkEntry($pdo, $omkR2, 100, 'gift', 'x');
+$omkC1 = omkBuyCupSponsor($pdo, $omkR, 'Mushroom', $omkT0);
+$ok('a cup sponsorship is 30 days and costs 25', $omkC1 === $omkT0 + 30 * 86400 && (int)$pdo->query("SELECT SUM(-amount) FROM omk_ledger WHERE kind = 'cup'")->fetchColumn() === 25);
+$ok('one sponsor per cup: someone else is refused, the sponsor adds to the end', $omkRefused(fn() => omkBuyCupSponsor($pdo, $omkR2, 'Mushroom', $omkT0)) && omkBuyCupSponsor($pdo, $omkR, 'Mushroom', $omkT0) === $omkT0 + 60 * 86400);
+$ok('only cups the game has', $omkRefused(fn() => omkBuyCupSponsor($pdo, $omkR2, '"><script>', $omkT0)));
+$ok('the live list and the map stop name the sponsor', (omkCupSponsors($pdo, $omkT0)['Mushroom']['racer_id'] ?? 0) === $omkR && !isset(omkCupSponsors($pdo, $omkT0)['Flower']));
+$omkAt = fn(int $t) => omkCupSponsorAt($pdo, 'Mushroom', date('Y-m-d H:i:s', $t))['racer_id'] ?? null;
+$ok('a GP page names the sponsor only for a GP raced inside the paid time', $omkAt($omkT0 - 86400) === null && $omkAt($omkT0 + 86400) === $omkR && $omkAt($omkT0 + 59 * 86400) === $omkR && $omkAt($omkT0 + 61 * 86400) === null);
+$ok('cup sponsorships are a known kind on /admin/omk', !array_filter(omkSanity($pdo, omkEconomy($pdo), [$omkR => 'Hanna', $omkR2 => 'Tom']), fn($i) => str_contains($i[1], 'cup_sponsor')));
+$pdo->exec("DELETE FROM omk_cosmetics WHERE kind = 'cup_sponsor'");
 $ok('hype is 3 GPs, and more adds to it', omkBuyHype($pdo, $omkR) === 3 && omkBuyHype($pdo, $omkR) === 6);
 $omkNames = [$omkR => 'Hanna', $omkR2 => 'Tom'];
 $ok('a hype line names a hyped racer in the draw, and only then', str_contains((string)omkHypeLine(omkHyped($pdo), [$omkR, $omkR2], $omkNames), 'Hanna') && omkHypeLine(omkHyped($pdo), [$omkR2], $omkNames) === null);

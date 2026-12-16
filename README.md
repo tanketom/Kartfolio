@@ -17,7 +17,7 @@ Built with PHP, SQLite, and vanilla JavaScript. No frameworks, no build step —
 - **Push notifications** — opt in at /notifications (on an iPhone, from the home-screen app) for new GP results, new broadcasts and your Secret Santa present. Plain-PHP Web Push; the site's keys are made on the host with `php bin/vapid_keys.php --subject=https://your.site`.
 - **Secret Santa** — a casual holiday season: your best four GPs plus one present from your Secret Santa, drawn in one loop. The present is sealed at your first race and counts once you open it (with your profile code, on /secret-santa); who gave what is revealed at the awards night.
 - **Team seasons** — Roll Call: per week, a point for your team for racing and three for beating your own average. Teams are drawn from pots, newcomers join on their first race, and an automatic swap at halfway keeps it close. Built for a league where people come and go.
-- **OMKredits (Ω̈)** — fake money, earned by racing and by trading in duplicate stickers, spent at the OMK Exchange Counter on bribing the host and sponsoring broadcasts. Nothing bought changes a score.
+- **OMKredits (Ω̈)** — fake money, earned by racing and by trading in duplicate stickers, spent at the OMK Exchange Counter on bribing the host, sponsoring broadcasts and putting your name on a cup for a month. Nothing bought changes a score.
 - **League in numbers** — totals, a calendar of every race day, and GPs and racers per month at `/league-in-numbers`.
 - **RSS** — the league's news at `/feed`. Links to racers, GPs and broadcasts carry previews when pasted into a chat.
 - **Season management** with start/end dates, status (upcoming → active → archived), per-system rule knobs, and finals weeks

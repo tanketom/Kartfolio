@@ -158,6 +158,11 @@ include __DIR__ . '/../private/templates/header.php';
         <div class="cup-detail-icon"><?= $cupEmoji ?></div>
         <div class="cup-detail-titlewrap">
             <h1 class="cup-detail-title"><?= htmlspecialchars($cup) ?> Cup</h1>
+            <?php $cupSponsor = null;
+                  if (moduleEnabled($pdo, 'omk')) { require_once __DIR__ . '/../private/includes/omk.php'; $cupSponsor = omkCupSponsors($pdo)[$cup] ?? null; } ?>
+            <?php if ($cupSponsor): ?>
+            <p class="cup-sponsor">presented by <a href="/racer/<?= (int)$cupSponsor['racer_id'] ?>"><?= htmlspecialchars($cupSponsor['name']) ?></a> <span class="omk-paid" title="Sponsored at the OMK Exchange until <?= date('j F', $cupSponsor['until']) ?>">PAID</span></p>
+            <?php endif; ?>
             <div class="cup-detail-badges">
                 <span class="cup-badge cup-badge-source <?= $isBoosterCup ? 'booster' : 'base' ?>">
                     <?= $isBoosterCup ? 'Booster Course Pass' : 'Base Game' ?>

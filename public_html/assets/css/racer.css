@@ -1037,3 +1037,13 @@
     #racerCard .tc { --s: 1.3 !important; }
     #racerCard { display: flex; justify-content: center; }
 }
+
+/* Secret Santa card on the racer profile (racer.php loads racer.css, not pages.css) */
+.santa-profile-row { display: flex; gap: 18px; align-items: center; }
+.santa-profile-box { flex: 0 0 auto; width: 76px; height: 76px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; font-family: var(--font-display); font-weight: 700; color: #1f7a3a; background: #f3fbf5; border: 2px solid #9fd3ae; }
+.santa-profile--wrapped .santa-profile-box { background: #fff8f8; border-color: #e8b4b8; }
+.santa-profile--none .santa-profile-box { background: var(--gray-50); border: 2px dashed var(--gray-300); }
+.santa-profile-text p { margin: 0 0 8px; line-height: 1.5; }
+.santa-profile-text .btn { margin-right: 12px; }
+.santa-profile-link { font-size: 0.9rem; }
+@media (max-width: 480px) { .santa-profile-box { width: 60px; height: 60px; font-size: 2rem; } }

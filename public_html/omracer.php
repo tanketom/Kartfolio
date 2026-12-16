@@ -179,8 +179,8 @@ $seasonName = trim((string)($rules['season_name'] ?? '')) ?: strtoupper($season)
         <section class="card omr-box">
             <h2 class="card-header">🃏 Stickers and card</h2>
             <p><?= $packs ? '<strong class="omr-big">' . $packs . '</strong> unopened sticker pack' . ($packs === 1 ? '' : 's') . ' waiting.' : 'No unopened sticker packs.' ?></p>
-            <a href="/stickers/<?= $rid ?>">Your sticker album →</a>
-            <div class="omr-card"><?= renderRacerCard($pdo, $rid, $season, 0.9, true) ?></div>
+            <a href="/stickers/<?= $rid ?>">Your sticker album →</a> · <a href="/racer/<?= $rid ?>">Your racer page and card →</a>
+            <a class="omr-card" href="/racer/<?= $rid ?>" title="Your racer page"><?= renderRacerCard($pdo, $rid, $season, 0.9, true) ?></a>
         </section>
 
         <section class="card omr-box">

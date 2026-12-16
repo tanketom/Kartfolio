@@ -1057,6 +1057,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         h.textContent = data.hype.line;
                         cupHostLine.appendChild(h);
                     }
+                    // A sponsored cup: the sponsor's name, read out. textContent again.
+                    if (data.cupSponsor && data.cupSponsor.line) {
+                        const sp = document.createElement('span');
+                        sp.className = 'cup-host-pick cup-host-bribe';
+                        sp.textContent = data.cupSponsor.line;
+                        cupHostLine.appendChild(sp);
+                    }
                     if (data.allCups) cupAllCups = data.allCups;
 
                     // The number to beat, and on Territory seasons the holder.

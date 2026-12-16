@@ -259,6 +259,7 @@ include __DIR__ . '/../../private/templates/header.php';
             foreach ($live['plates'] as $rid => $p) $nowLines[] = '🏷️ ' . $nm($rid) . ': <span class="' . trim(omkPlateClass($p['colour'])) . '">' . htmlspecialchars(OMK_PLATES[$p['colour']] ?? 'Gold') . '</span> nameplate until ' . date('j M', $p['until']);
             foreach ($live['rentals'] as $rid => $u) $nowLines[] = '🌈 ' . $nm($rid) . ': holographic rental until ' . date('j M', $u);
             foreach ($live['billboards'] as $rid => $u) $nowLines[] = '📢 ' . $nm($rid) . ': on the billboard until ' . date('j M, H:i', $u);
+            foreach ($live['cups'] ?? [] as $cn => $c) $nowLines[] = '🎗️ ' . $nm($c['racer_id']) . ": presents $cn Cup until " . date('j M', $c['until']);
             foreach ($live['hype'] as $rid => $left) $nowLines[] = '🎤 ' . $nm($rid) . ": hyped for $left more GP" . ($left === 1 ? '' : 's');
             foreach ($live['bribes'] as $b) $nowLines[] = '✉️ ' . htmlspecialchars($b['name']) . ': ' . htmlspecialchars($b['status']) . ' bribe for ' . htmlspecialchars($b['cup_name']) . ' Cup' . ($b['counter_name'] ? ', countered by ' . htmlspecialchars($b['counter_name']) : '');
             foreach ($live['sponsors'] as $i => $s) $nowLines[] = '📺 ' . htmlspecialchars($s['name']) . ($i === 0 ? ': sponsors the next newscast' : ': in the sponsor queue, #' . ($i + 1));

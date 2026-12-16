@@ -49,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
     } elseif (!omkCounterIsOpen($_SESSION, $rid, time()) && !($me && $me['id'] === $rid)) {
         $msg = 'Enter your profile code first.';
-    } elseif (!in_array($action, ['trade', 'bribe', 'counter', 'sponsor', 'gold', 'offset', 'founder', 'loot', 'rental', 'hype', 'billboard'], true)) {
+    } elseif (!in_array($action, ['trade', 'bribe', 'counter', 'sponsor', 'gold', 'offset', 'founder', 'loot', 'rental', 'hype', 'billboard', 'cup'], true)) {
         $msg = 'Pick what you came for.';
     } elseif (!throttleAllow($pdo, 'omk_exchange', 30, 10)) {
         $msg = 'Too many attempts from this connection. Wait ten minutes and try again.';
@@ -84,6 +84,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 case 'hype':
                     $n = omkBuyHype($pdo, $rid);
                     $msg = "Kartificial has been briefed. He will say nice things about you in What cup? for your next $n GPs.";
+                    break;
+                case 'cup':
+                    $cupName = (string)($_POST['cup_name'] ?? '');
+                    $until = omkBuyCupSponsor($pdo, $rid, $cupName);
+                    $msg = "$cupName Cup is presented by {$names[$rid]} until " . date('j F', $until) . '. Kartificial will mention it.';
                     break;
                 case 'billboard':
                     $until = omkBuyBillboard($pdo, $rid);
@@ -136,6 +141,7 @@ $dupes = []; $fav = null; $balance = 0; $copiesHeld = 0; $mostOfOne = 0; $counte
 $goldUntil = 0; $myLols = []; $myFounder = null; $myPlate = null; $rentalUntil = 0; $isHolo = false; $hypeLeft = 0; $billboardUntil = 0;
 $founders = omkFounders($pdo);
 $billboards = omkBillboards($pdo);
+$cupSponsors = omkCupSponsors($pdo);
 if ($open) {
     if (!$viaLogin) $_SESSION['omk_counter']['until'] = time() + OMK_COUNTER_MINUTES * 60;   // still at the counter
     $dupes = omkDuplicates($pdo, $racerId);
@@ -287,6 +293,21 @@ include __DIR__ . '/../private/templates/header.php';
                     <button type="submit" name="action" value="billboard" class="btn btn-primary btn-sm"><?= $billboardUntil > time() ? 'Add a day' : 'Put me up there' ?></button>
                 </div>
                 <div class="omk-item">
+                    <h3>Sponsor a cup <span class="omk-price"><?= omkFormatHtml(OMK_PRICES['cup']) ?></span></h3>
+                    <p>"Mushroom Cup, presented by <?= htmlspecialchars($names[$racerId]) ?>" for <?= OMK_CUP_DAYS ?> days: on the cup's page and its map stop, read out by Kartificial when What cup? lands on it, and on the page of every GP raced on it meanwhile. One sponsor per cup at a time.</p>
+                    <?php $mineCups = array_filter($cupSponsors, fn($c) => $c['racer_id'] === $racerId); if ($mineCups): ?><p class="omk-note">You present <?= htmlspecialchars(implode(', ', array_map(fn($k, $c) => "$k Cup until " . date('j M', $c['until']), array_keys($mineCups), $mineCups))) ?>. Buying the same cup again adds <?= OMK_CUP_DAYS ?> days.</p><?php endif; ?>
+                    <label class="omk-cup-pick">Cup
+                        <select name="cup_name">
+                            <?php foreach (getMKCupsByGroup() as $group => $groupCups): ?><optgroup label="<?= htmlspecialchars($group) ?>">
+                                <?php foreach ($groupCups as $cn): $taken = $cupSponsors[$cn] ?? null; $theirs = $taken && $taken['racer_id'] !== $racerId; ?>
+                                <option value="<?= htmlspecialchars($cn) ?>" <?= $theirs ? 'disabled' : '' ?>><?= htmlspecialchars(getMKCupEmoji($cn) . ' ' . $cn) ?><?= $theirs ? ' (presented by ' . htmlspecialchars($taken['name']) . ' until ' . date('j M', $taken['until']) . ')' : ($taken ? ' (yours)' : '') ?></option>
+                                <?php endforeach; ?>
+                            </optgroup><?php endforeach; ?>
+                        </select>
+                    </label>
+                    <button type="submit" name="action" value="cup" class="btn btn-primary btn-sm">Put my name on it</button>
+                </div>
+                <div class="omk-item">
                     <h3>Carbon-offset a LOL <span class="omk-price"><?= omkFormatHtml(OMK_PRICES['offset']) ?></span></h3>
                     <p>It stays on your record and in every count. It just gets a small tag on the GP's page: "LOL · offset by <?= htmlspecialchars($names[$racerId]) ?>".</p>
                     <?php if ($myLols): ?>
@@ -365,11 +386,12 @@ include __DIR__ . '/../private/templates/header.php';
 
     <section class="omk-card">
         <h2 class="omk-h">On the table</h2>
-        <?php if (!$pending && !$queue && !$billboards): ?><p class="omk-note">Nobody is paying anybody. Kartificial is disappointed.</p><?php endif; ?>
+        <?php if (!$pending && !$queue && !$billboards && !$cupSponsors): ?><p class="omk-note">Nobody is paying anybody. Kartificial is disappointed.</p><?php endif; ?>
         <ul class="omk-list">
             <?php foreach ($pending as $b): ?><li>✉️ <strong><?= htmlspecialchars($b['name']) ?></strong> has bribed Kartificial for <?= htmlspecialchars($b['cup_name']) ?> Cup</li><?php endforeach; ?>
             <?php foreach ($bribes as $b): if ($b['status'] !== 'countered') continue; ?><li>✉️✉️ <strong><?= htmlspecialchars((string)$b['counter_name']) ?></strong> out-bribed <?= htmlspecialchars($b['name']) ?> on <?= htmlspecialchars($b['cup_name']) ?> Cup</li><?php endforeach; ?>
             <?php foreach ($billboards as $b): ?><li>📢 <strong><?= htmlspecialchars($b['name']) ?></strong> is on the billboard until <?= date('j F, H:i', (int)$b['until_ts']) ?></li><?php endforeach; ?>
+            <?php foreach ($cupSponsors as $cn => $c): ?><li>🎗️ <strong><?= htmlspecialchars($cn) ?> Cup</strong>, presented by <?= htmlspecialchars($c['name']) ?> until <?= date('j F', $c['until']) ?></li><?php endforeach; ?>
             <?php foreach ($queue as $i => $s): ?><li>📺 <strong><?= htmlspecialchars($s['name']) ?></strong> <?= $i === 0 ? 'sponsors the next newscast' : 'is next in line to sponsor one' ?></li><?php endforeach; ?>
         </ul>
     </section>

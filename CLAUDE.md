@@ -1073,7 +1073,12 @@ Cross-reference if you find half-implemented work:
   `OMK_HYPE_LINES` in every What cup? draw the buyer is in for their next 3 GPs: counted in
   GPs in `omk_cosmetics.serial`, ticked down by `omkAfterGpSaved()`, never in draws,
   because a draw is a GET anyone can respin) and a **billboard** (30, 24 hours: the buyer's
-  card gets its own SPONSORED slide on `/display/auto-vertical`). Timed cosmetics share
+  card gets its own SPONSORED slide on `/display/auto-vertical`) and a **cup sponsorship** (25,
+30 days, one sponsor per cup, the sponsor buying again adds to the end, anyone else is refused
+until it runs out; kind `cup_sponsor`, cup in `ref`): "presented by" with PAID on `/cup/<slug>`,
+a line in the map stop's tooltip (`territoryMapPayload()['cups'][]['sponsor']`), a Kartificial
+line in What cup? when the draw lands on it (`cupSponsor` in pick_cup's JSON), and on the GP page
+of any GP raced inside the paid time (`omkCupSponsorAt()`, so it stays there). Timed cosmetics share
   `omkBuyTimed()` / `omkUntil()` / `omkActive()`: buying more adds to the end.
   **OMK badges** come in two kinds. Eight things DONE at the counter are earned and live
   in `badgeCatalog()` under category `omk` (Piggy Bank 50 held, Recycler 50 dupes, It

@@ -25,11 +25,12 @@ const OMK_SYMBOL = "\u{03A9}\u{0308}";
 const OMK_PER_WEEK = 2;
 const OMK_EPOCH_DEFAULT = '2026-11-02';   // racing before this week earned nothing
 const OMK_PRICES = ['bribe' => 10, 'counter' => 15, 'sponsor' => 20, 'gold' => 15, 'offset' => 5, 'founder' => 100, 'loot' => 8,
-                    'rental' => 25, 'hype' => 10, 'billboard' => 30];
+                    'rental' => 25, 'hype' => 10, 'billboard' => 30, 'cup' => 25];
 const OMK_GOLD_DAYS = 7;                  // a nameplate, in any colour
 const OMK_RENTAL_DAYS = 7;                // a rented holographic finish
 const OMK_HYPE_GPS = 3;                   // GPs a hype package lasts
 const OMK_BILLBOARD_HOURS = 24;           // a card on the rotating sign
+const OMK_CUP_DAYS = 30;                  // a cup sponsorship: "Mushroom Cup, presented by Hanna"
 // Nameplate colours. The key is stored, the label is shown; each has a .omk-plate--key
 // rule in global.css. Mid-tones on purpose: the same name sits on the cream homepage
 // cards and on the dark signs.
@@ -377,6 +378,61 @@ function omkBuyBillboard(PDO $pdo, int $racer_id, ?int $now = null): int {
     });
 }
 
+// ── Cup sponsorships ─────────────────────────────────────────────────────
+// "Mushroom Cup, presented by Hanna": OMK_CUP_DAYS on the cup's page, its map stop
+// and What cup?, and on the page of every GP raced on it meanwhile. One sponsor per
+// cup at a time; the sponsor buying again adds to the end, anyone else waits.
+
+/** [cup => ['racer_id', 'name', 'until']] for every cup presented by someone right now. */
+function omkCupSponsors(PDO $pdo, ?int $now = null): array {
+    static $cache = [];
+    $now ??= time();
+    if (isset($cache[$now])) return $cache[$now];
+    try {
+        $st = $pdo->prepare("SELECT c.ref AS cup, c.racer_id, r.name, MAX(c.until_ts) AS until_ts FROM omk_cosmetics c JOIN racers r ON r.id = c.racer_id
+                             WHERE c.kind = 'cup_sponsor' AND c.until_ts > ? GROUP BY c.ref, c.racer_id ORDER BY MIN(c.id) ASC");
+        $st->execute([$now]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $out[(string)$r['cup']] = ['racer_id' => (int)$r['racer_id'], 'name' => (string)$r['name'], 'until' => (int)$r['until_ts']];
+        return $cache[$now] = $out;
+    } catch (Throwable $e) { error_log('omk cups: ' . $e->getMessage()); return []; }
+}
+
+/** Who presented $cup at $when (a race date, Y-m-d H:i:s), for the GP page: ['racer_id', 'name'] or null. */
+function omkCupSponsorAt(PDO $pdo, string $cup, string $when): ?array {
+    try {
+        $t = strtotime($when);
+        if (!$t) return null;
+        $st = $pdo->prepare("SELECT c.racer_id, r.name FROM omk_cosmetics c JOIN racers r ON r.id = c.racer_id
+                             WHERE c.kind = 'cup_sponsor' AND c.ref = ? AND c.until_ts > CAST(? AS INTEGER) AND c.until_ts - CAST(? AS INTEGER) <= CAST(? AS INTEGER) ORDER BY c.id DESC LIMIT 1");
+        // A row covers [until - its length, until); rows are bought in OMK_CUP_DAYS lots, so a
+        // GP falls under the row whose window reaches it. The CASTs matter: a bound
+        // parameter is text, and SQLite compares an expression with text as text.
+        $st->execute([$cup, $t, OMK_CUP_DAYS * 86400, $t]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ? ['racer_id' => (int)$r['racer_id'], 'name' => (string)$r['name']] : null;
+    } catch (Throwable $e) { error_log('omk cup at: ' . $e->getMessage()); return null; }
+}
+
+/** Sponsor $cup for OMK_CUP_DAYS. Returns the new end. */
+function omkBuyCupSponsor(PDO $pdo, int $racer_id, string $cup, ?int $now = null): int {
+    $now ??= time();
+    if (!in_array($cup, getMKAllCups(), true)) throw new OmkRefused('The OMK does not know that cup.');
+    return omkTxn($pdo, function () use ($pdo, $racer_id, $cup, $now) {
+        $st = $pdo->prepare("SELECT c.racer_id, r.name, MAX(c.until_ts) AS until_ts FROM omk_cosmetics c JOIN racers r ON r.id = c.racer_id
+                             WHERE c.kind = 'cup_sponsor' AND c.ref = ? AND c.until_ts > ? GROUP BY c.racer_id ORDER BY until_ts DESC LIMIT 1");
+        $st->execute([$cup, $now]);
+        $cur = $st->fetch(PDO::FETCH_ASSOC);
+        if ($cur && (int)$cur['racer_id'] !== $racer_id) {
+            throw new OmkRefused("$cup Cup is presented by {$cur['name']} until " . date('j F', (int)$cur['until_ts']) . '. The OMK honours its contracts, mostly.');
+        }
+        $until = max($now, $cur ? (int)$cur['until_ts'] : 0) + OMK_CUP_DAYS * 86400;
+        omkSpend($pdo, $racer_id, OMK_PRICES['cup'], 'cup', "Sponsored $cup Cup");
+        $pdo->prepare("INSERT INTO omk_cosmetics (racer_id, kind, ref, until_ts) VALUES (?, 'cup_sponsor', ?, ?)")->execute([$racer_id, $cup, $until]);
+        return $until;
+    });
+}
+
 // ── The hype package ─────────────────────────────────────────────────────
 //
 // Kartificial says something nice about you in What cup?, from a fixed list, for
@@ -720,7 +776,7 @@ const OMK_KIND_LABELS = [
     'race_week' => 'Race weeks', 'trade' => 'Trade-ins', 'gift' => 'Admin gifts',
     'bribe' => 'Bribes', 'counter' => 'Counter-bribes', 'sponsor' => 'Sponsorships', 'gold' => 'Nameplates',
     'offset' => 'Carbon offsets', 'founder' => "Founder's Editions", 'loot' => 'Loot boxes',
-    'rental' => 'Foil rentals', 'hype' => 'Hype packages', 'billboard' => 'Billboards',
+    'rental' => 'Foil rentals', 'hype' => 'Hype packages', 'billboard' => 'Billboards', 'cup' => 'Cup sponsorships',
 ];
 
 function omkKindLabel(string $kind): string { return OMK_KIND_LABELS[$kind] ?? $kind; }
@@ -803,6 +859,7 @@ function omkLiveNow(PDO $pdo): array {
     return [
         'plates' => $plates, 'rentals' => $until('foil_rental'), 'billboards' => $until('billboard'),
         'hype' => omkHyped($pdo), 'bribes' => omkOpenBribes($pdo), 'sponsors' => omkSponsorQueue($pdo),
+        'cups' => omkCupSponsors($pdo),
     ];
 }
 
@@ -860,7 +917,7 @@ function omkSanity(PDO $pdo, array $econ, array $names, ?int $now = null): array
     foreach ($pdo->query("SELECT racer_id, serial FROM omk_cosmetics WHERE kind = 'hype' AND serial < 0")->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $out[] = [$names[(int)$r['racer_id']] ?? '?', "a hype package is at {$r['serial']} GPs", '', ''];
     }
-    $known = ['gold_name', 'lol_offset', 'founder', 'golden', 'foil_rental', 'billboard', 'hype', 'media_empire'];
+    $known = ['gold_name', 'lol_offset', 'founder', 'golden', 'foil_rental', 'billboard', 'hype', 'media_empire', 'cup_sponsor'];
     foreach ($pdo->query("SELECT kind, COUNT(*) AS n FROM omk_cosmetics GROUP BY kind")->fetchAll(PDO::FETCH_ASSOC) as $r) {
         if (!in_array($r['kind'], $known, true)) $out[] = ["omk_cosmetics", "{$r['n']} rows of unknown kind '{$r['kind']}'", '', ''];
     }

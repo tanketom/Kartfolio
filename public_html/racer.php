@@ -832,16 +832,24 @@ $newsItems = $newsStmt->fetchAll(PDO::FETCH_ASSOC);
 
     </div>
 
-    <?php if ($santaCard): ?>
-    <a class="card santa-profile santa-profile--<?= $santaCard['state'] ?>" href="/secret-santa#present-<?= (int)$racerId ?>">
-        <span class="santa-profile-box" aria-hidden="true"><?= $santaCard['state'] === 'open' ? (int)$santaCard['value'] : ($santaCard['state'] === 'wrapped' ? '🎁' : '·') ?></span>
-        <span class="santa-profile-text">
-            <strong>Secret Santa</strong>
-            <?php if ($santaCard['state'] === 'open'): ?>Present opened: <?= (int)$santaCard['value'] ?><?= $santaCard['omk'] ? ' from the OMK' : ' from a Secret Santa' ?>.
-            <?php elseif ($santaCard['state'] === 'wrapped'): ?>A present is waiting, still wrapped. It counts once it is opened: open it with your profile code →
-            <?php else: ?>A present is waiting for you under the tree. Race once this season and it is sealed.<?php endif; ?>
-        </span>
-    </a>
+    <?php if ($santaCard): $rn = htmlspecialchars($racer['name']); ?>
+    <div class="card santa-profile santa-profile--<?= $santaCard['state'] ?>">
+        <h2 class="card-header">🎁 Secret Santa</h2>
+        <div class="santa-profile-row">
+            <span class="santa-profile-box" aria-hidden="true"><?= $santaCard['state'] === 'open' ? (int)$santaCard['value'] : ($santaCard['state'] === 'wrapped' ? '🎁' : '🎄') ?></span>
+            <div class="santa-profile-text">
+                <?php if ($santaCard['state'] === 'open'): ?>
+                    <p><?= $rn ?>'s present has been opened: <strong><?= (int)$santaCard['value'] ?></strong><?= $santaCard['omk'] ? ' from the OMK' : ' from a Secret Santa' ?>. It counts in the standings.</p>
+                <?php elseif ($santaCard['state'] === 'wrapped'): ?>
+                    <p><?= $rn ?>'s present is wrapped and waiting under the tree. It counts once it is opened.</p>
+                    <a class="btn btn-primary btn-sm" href="/secret-santa#present-<?= (int)$racerId ?>">🎁 Open it</a>
+                <?php else: ?>
+                    <p><?= $rn ?> has not raced yet this season. Their present is sealed at their first race, then it is waiting under the tree.</p>
+                <?php endif; ?>
+                <a class="santa-profile-link" href="/secret-santa">Everyone's presents →</a>
+            </div>
+        </div>
+    </div>
     <?php endif; ?>
 
     <!-- Season Form: Consistency vs Ceiling + Side Quests -->

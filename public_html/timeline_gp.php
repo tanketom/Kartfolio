@@ -85,6 +85,12 @@ $season = $seasonInfo->fetch(PDO::FETCH_ASSOC) ?: ['season_name' => $seasonId, '
 $scoringDef = getScoringSystemDef($season['scoring_system']);
 $cupEmoji   = $gpHeader['cup_name'] ? getMKCupEmoji($gpHeader['cup_name']) : '🏁';
 $cupSlug    = $gpHeader['cup_name'] ? getMKCupSlug($gpHeader['cup_name']) : null;
+// A cup sponsored when this GP was raced says so, for good (OMK Exchange).
+$gpCupSponsor = null;
+if ($gpHeader['cup_name'] && moduleEnabled($pdo, 'omk')) {
+    require_once __DIR__ . '/../private/includes/omk.php';
+    $gpCupSponsor = omkCupSponsorAt($pdo, (string)$gpHeader['cup_name'], (string)$gpHeader['race_date']);
+}
 
 // ── 2. Full results in finishing order ─────────────────────────────────
 $resStmt = $pdo->prepare("
@@ -215,7 +221,7 @@ include __DIR__ . '/../private/templates/header.php';
             <div class="gp-detail-sub">
                 <?php if ($gpHeader['cup_name']): ?>
                     <?php if ($cupSlug): ?>
-                        <a href="/cup/<?= htmlspecialchars($cupSlug) ?>"><strong><?= htmlspecialchars($gpHeader['cup_name']) ?> Cup</strong></a>
+                        <a href="/cup/<?= htmlspecialchars($cupSlug) ?>"><strong><?= htmlspecialchars($gpHeader['cup_name']) ?> Cup</strong></a><?php if ($gpCupSponsor): ?>, presented by <?= htmlspecialchars($gpCupSponsor['name']) ?> <span class="omk-paid" title="Sponsored at the OMK Exchange">PAID</span><?php endif; ?>
                     <?php else: ?>
                         <strong><?= htmlspecialchars($gpHeader['cup_name']) ?> Cup</strong>
                     <?php endif; ?>

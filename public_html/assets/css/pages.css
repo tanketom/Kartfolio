@@ -6573,12 +6573,6 @@ th.rotate > div {
     .santa-tree { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 }
 
-/* Secret Santa card on the racer profile */
-.santa-profile { display: flex; gap: 16px; align-items: center; text-decoration: none; color: inherit; border-left: 6px solid #e8b4b8; }
-.santa-profile--open { border-left-color: #2f9e57; }
-.santa-profile-box { font-size: 2.4rem; min-width: 3.2rem; text-align: center; font-family: var(--font-display); color: #1f7a3a; font-weight: 700; }
-.santa-profile-text strong { display: block; }
-
 /* Notifications (/notifications) */
 .push-form fieldset { border: 1px solid var(--gray-200); border-radius: 10px; padding: 10px 14px 12px; margin: 0 0 14px; display: grid; gap: 8px; }
 .push-form legend { font-weight: 700; padding: 0 6px; }
@@ -6610,3 +6604,9 @@ th.rotate > div {
 .omr-card { margin-top: 12px; display: flex; justify-content: center; overflow: hidden; }
 .santa-dialog-codefield { display: grid; gap: 6px; }
 .santa-dialog-codefield[hidden] { display: none; }
+
+/* A sponsored cup (OMK Exchange) */
+.cup-sponsor { margin: 2px 0 6px; font-weight: 600; color: var(--gray-700); }
+.omk-cup-pick { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; font-weight: 600; }
+.omk-cup-pick select { max-width: 100%; }
+.omr-card { text-decoration: none; color: inherit; }

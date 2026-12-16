@@ -4009,10 +4009,15 @@ function territoryMapPayload(PDO $pdo, string $season_id): array {
     $flipped = [];
     foreach ($t['events'] as $ev) if ($ev['gpid'] === $lastGp && $ev['from'] !== null && $ev['from'] !== $ev['to']) $flipped[$ev['cup']] = $ev['type'];
     $cups = [];
+    // Cup sponsorships (OMK Exchange): the map stop says who presents the cup.
+    $sponsors = [];
+    try { require_once __DIR__ . '/settings.php'; if (moduleEnabled($pdo, 'omk')) { require_once __DIR__ . '/omk.php'; $sponsors = omkCupSponsors($pdo); } }
+    catch (Throwable $e) { error_log('map sponsors: ' . $e->getMessage()); }
     foreach (getMKAllCups() as $c) {
         $h = $t['hold'][$c] ?? null;
         $cups[] = ['cup' => $c, 'holder' => $h ? $h['racer_id'] : null, 'name' => $h ? ($names[$h['racer_id']] ?? '') : null,
-                   'pts' => $h ? $h['points'] : 0, 'undefended' => $h ? $h['undefended'] : 0, 'flip' => $flipped[$c] ?? null];
+                   'pts' => $h ? $h['points'] : 0, 'undefended' => $h ? $h['undefended'] : 0, 'flip' => $flipped[$c] ?? null,
+                   'sponsor' => $sponsors[$c]['name'] ?? null];
     }
     $colors = territoryRacerColors(array_keys($byRacer));
     $chars = []; foreach (array_keys($byRacer) as $rid) $chars[$rid] = getMostUsedCharacter($pdo, (int)$rid, $season_id) ?: 'Mii';

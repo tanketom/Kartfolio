@@ -43,6 +43,7 @@
             const how = c.pts >= 60 ? 'A perfect 60 — a 60 takes it on the tie.' : `Post ${c.pts} or better on any night to take it.`;
             body = `<b>${c.cup} Cup</b>Held by <strong>${c.name}</strong> · ${c.pts} to beat${decay}<br><span class="m">${how}${c.flip ? ' Changed hands last night (' + c.flip + ').' : ''}</span>`;
           } else body = `<b>${c.cup} Cup</b>Nobody has raced it this season.<br><span class="m">First score plants the flag.</span>`;
+          if (c.sponsor) body += `<br><span class="m">Presented by ${c.sponsor} (paid).</span>`;
           tip.innerHTML = body;
           const cx = ev.clientX ?? (r.left + lx / 100 * r.width), cy = ev.clientY ?? (r.top + ly / 100 * r.height);
           tip.style.left = Math.min(r.width - 260, Math.max(0, cx - r.left + 14)) + 'px'; tip.style.top = (cy - r.top + 14) + 'px'; tip.classList.add('on');

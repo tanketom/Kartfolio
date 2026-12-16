@@ -473,5 +473,7 @@ if ($pick) $response['pick'] = $pick;
 if ($openBribes && ($bribeLine = omkBribeLine($openBribes, $selectedCup, $racerIds))) $response['bribe'] = ['line' => $bribeLine];
 // Hype packages: something nice about someone in the draw, from a fixed list, admitted to be paid for.
 if (moduleEnabled($pdo, 'omk') && ($hypeLine = omkHypeLine(omkHyped($pdo), $racerIds, $names))) $response['hype'] = ['line' => $hypeLine];
+// A sponsored cup: he reads the sponsor's name, and admits it is paid for.
+if (moduleEnabled($pdo, 'omk') && ($cs = omkCupSponsors($pdo)[$selectedCup] ?? null)) $response['cupSponsor'] = ['line' => "$selectedCup Cup is presented by {$cs['name']}. I am contractually obliged to say that."];
 
 echo json_encode($response);
