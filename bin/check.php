@@ -355,6 +355,9 @@ $ok('a foil rental is a week, shown on the profile card and never on the printed
 $omkU1 = omkBuyBillboard($pdo, $omkR, $omkT0);
 $ok('a billboard is a day, one slide per racer however many bought', $omkU1 === $omkT0 + 86400 && omkBuyBillboard($pdo, $omkR, $omkT0) === $omkT0 + 2 * 86400 && count(array_filter(omkBillboards($pdo), fn($b) => (int)$b['racer_id'] === $omkR)) === 1);
 omkEntry($pdo, $omkR, 100, 'gift', 'x'); omkEntry($pdo, $omkR2, 100, 'gift', 'x');
+// Enter in a text field presses a form's FIRST submit button. On the Exchange that was a bribe.
+$omkPage = file_get_contents($root . '/public_html/omk_exchange.php');
+$ok('the Exchange form opens with a disabled default button, so Enter buys nothing', (bool)preg_match('/id="omk-form">.*?<button\b([^>]*)>/s', $omkPage, $omkM) && str_contains($omkM[1], 'disabled') && str_contains($omkM[1], 'type="submit"'));
 $omkC1 = omkBuyCupSponsor($pdo, $omkR, 'Mushroom', $omkT0);
 $ok('a cup sponsorship is 30 days and costs 25', $omkC1 === $omkT0 + 30 * 86400 && (int)$pdo->query("SELECT SUM(-amount) FROM omk_ledger WHERE kind = 'cup'")->fetchColumn() === 25);
 $ok('one sponsor per cup: someone else is refused, the sponsor adds to the end', $omkRefused(fn() => omkBuyCupSponsor($pdo, $omkR2, 'Mushroom', $omkT0)) && omkBuyCupSponsor($pdo, $omkR, 'Mushroom', $omkT0) === $omkT0 + 60 * 86400);

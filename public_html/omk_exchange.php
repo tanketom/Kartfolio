@@ -219,6 +219,12 @@ include __DIR__ . '/../private/templates/header.php';
     </section>
     <?php elseif ($open): ?>
     <form method="POST" autocomplete="off" id="omk-form">
+        <?php /* Enter in a text field submits a form through its FIRST submit button. Every
+                 purchase shares this form, so Enter in a trade-in quantity used to press
+                 whatever came first: "Hand over the envelope" (a 10 OMKredit bribe) for a
+                 racer logged in at OMRacer. A disabled default button makes Enter do
+                 nothing; every action needs its own button pressed. */ ?>
+        <button type="submit" disabled hidden aria-hidden="true" tabindex="-1" class="omk-enter-guard"></button>
         <?= csrf_field() ?>
         <input type="hidden" name="racer_id" value="<?= $racerId ?>">
 
