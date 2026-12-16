@@ -334,6 +334,11 @@ function santaGiverView(PDO $pdo, string $season_id, int $giver): ?array {
     return ['giftee' => $giftee, 'value' => santaPresentValue($points, $base['per'][$giver] ?? null, (float)$base['league']), 'sealed' => false, 'opened' => false];
 }
 
+/** Santa hats on the portraits and trading cards of a Secret Santa season. */
+function santaHats(PDO $pdo, string $season_id): bool {
+    return (getSeasonRules($pdo, $season_id)['scoring_system'] ?? '') === 'secret_santa';
+}
+
 // ── Badges ───────────────────────────────────────────────────────────────
 
 /**

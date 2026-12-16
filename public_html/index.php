@@ -46,6 +46,7 @@ $isCurrentSeason = ($seasonId === getCurrentSeasonNumber());
 
 // 1. Fetch Rules and Scoring System Info
 $rules = getSeasonRules($pdo, $seasonId);
+$santaHats = santaHats($pdo, $seasonId);   // a Secret Santa season puts a hat on every portrait
 
 // Get scoring system info for display
 $scoringInfo = getScoringSystemInfo($pdo, $seasonId);
@@ -382,8 +383,9 @@ $liveFormatLabels = [
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
-            <div class="racer-portrait">
+            <div class="racer-portrait<?= $santaHats ? ' racer-portrait--hat' : '' ?>">
                 <img src="/assets/img/<?= htmlspecialchars($row['char']) ?>.png" alt="" onerror="this.src='/assets/img/Mii.png'">
+                <?php if ($santaHats): ?><img src="/assets/img/santa-hat.svg" alt="" class="santa-hat"><?php endif; ?>
             </div>
             <div class="racer-info">
                 <div class="racer-name-row">

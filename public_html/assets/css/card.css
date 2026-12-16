@@ -199,3 +199,8 @@
 .tc-back-name { font-size: calc(var(--p) * 12); font-weight: 900; font-style: italic; line-height: 1.15; margin: calc(var(--p) * 2) 0; }
 .tc-back-year { font-family: 'DM Mono', monospace; font-size: calc(var(--p) * 8); opacity: .9; }
 .tc-back-fine { position: absolute; left: 0; right: 0; bottom: calc(var(--p) * 6); font-size: calc(var(--p) * 3.8); letter-spacing: calc(var(--p) * .4); text-transform: uppercase; opacity: .7; }
+
+/* Secret Santa: a hat on the character's head. Character renders put the head at
+   the top of the image, so the hat sits on the art's top edge, tilted. */
+.tc-art-hat { position: relative; display: inline-flex; z-index: 1; }
+.tc-hat { position: absolute; z-index: 2; width: 46%; height: auto; top: -15%; left: 50%; transform: translateX(-58%) rotate(-12deg); pointer-events: none; }

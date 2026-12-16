@@ -2408,3 +2408,9 @@ select, textarea {
 .skip-link { position: absolute; left: 12px; top: -60px; z-index: 100000; padding: 10px 16px; background: var(--dark-bg, #1a1a1a); color: #fff; border-radius: 8px; font-weight: 800; text-decoration: none; }
 .skip-link:focus { top: 12px; }
 #main-content:focus { outline: none; }
+
+/* Secret Santa: a hat on each standings portrait. The portrait clips to a
+   circle, so the character is clipped instead and the hat may stick out. */
+.racer-portrait--hat { position: relative; overflow: visible; }
+.racer-portrait--hat > img:first-child { position: relative; z-index: 1; }
+.racer-portrait .santa-hat { position: absolute; z-index: 2; width: 62%; height: auto; top: -24%; right: -14%; transform: rotate(18deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }

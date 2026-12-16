@@ -226,6 +226,9 @@ $ok('fixture s06: nobody opened a present, so the OMK did and they were left und
 $snGen = array_keys(array_filter($snFacts, fn($k) => isset($k['santa_generous'])));
 $snBest = max(array_map(fn($p) => (int)$p['value'], array_filter(santaPresents($pdo, 's06'), fn($p) => $p['giver'] !== null)));
 $ok('the most generous Santa gave the biggest present', $snGen && !array_filter($snGen, fn($g) => !array_filter(santaPresents($pdo, 's06'), fn($p) => $p['giver'] === $g && (int)$p['value'] === $snBest)));
+require_once __DIR__ . '/../private/includes/card_rendering.php';
+$hatRid = (int)array_key_first(getSeasonResultsByRacer($pdo, 's06'));
+$ok('a Secret Santa season puts a hat on the card, and no other season does', str_contains(renderRacerCard($pdo, $hatRid, 's06'), 'class="tc-hat"') && !str_contains(renderRacerCard($pdo, $hatRid, 's05'), 'tc-hat') && santaHats($pdo, 's06') && !santaHats($pdo, 's05'));
 $ok('the badges reach the profile', (function () use ($pdo, $snGen) { foreach (getRacerBadges($pdo, $snGen[0], 's06') as $b) if ($b['title'] === 'Most Generous Santa') return true; return false; })());
 
 // ── Push notifications ──

@@ -112,6 +112,9 @@ function cardChecker(): string {
  *        a printed tier is always an earned one.
  */
 function renderRacerCard($pdo, $racerId, $currentSeason, $scale = 1.0, bool $withRental = false) {
+    // A card asked for in a Secret Santa season wears a hat, even when it falls
+    // back to an older season's numbers because the racer has not raced yet.
+    $hat = function_exists('santaHats') && santaHats($pdo, (string)$currentSeason);
     $racerId = (int)$racerId;
     $stmt = $pdo->prepare("SELECT * FROM racers WHERE id = ?");
     $stmt->execute([$racerId]);
@@ -210,7 +213,9 @@ function renderRacerCard($pdo, $racerId, $currentSeason, $scale = 1.0, bool $wit
 
         <div class="tc-portrait<?= !empty($racer['nickname']) ? ' tc-portrait--nick' : '' ?>" style="background-image: url('<?= cardSunburst() ?>'), <?= $portraitBackground ?>;">
           <div class="tc-floor"></div>
+          <?php if ($hat): ?><span class="tc-art-hat"><?php endif; ?>
           <img src="<?= $imageSrc ?>" onerror="<?= $onError ?>" alt="<?= htmlspecialchars($mainChar) ?>" class="tc-art">
+          <?php if ($hat): ?><img src="/assets/img/santa-hat.svg" alt="" class="tc-hat"></span><?php endif; ?>
           <?php if ($isRookie): ?><div class="tc-stamp tc-stamp--rookie">Rookie</div><?php endif; ?>
           <?php if ($rented): ?><div class="tc-stamp tc-stamp--rental" title="A holographic finish rented at the OMK Exchange">Rental<small>Holo · weekly</small></div><?php endif; ?>
           <?php if ($founderSerial): ?><div class="tc-stamp tc-stamp--founder" title="Founder's Edition, bought at the OMK Exchange"><?= OMK_FOUNDER_ICON ?> Founder #<?= sprintf('%03d', $founderSerial) ?><small>Paid</small></div><?php endif; ?>
