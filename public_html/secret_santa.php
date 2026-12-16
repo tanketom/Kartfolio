@@ -56,6 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isSanta) {
         else $peek['giver'] = $rid;
     }
 }
+// A failed opening reopens the present's code prompt with the reason, rather
+// than leaving it as a notice at the top of the page.
+$openFor = null; $openErr = '';
+if (($_POST['action'] ?? '') === 'open' && $flash !== '' && isset($names[(int)($_POST['racer_id'] ?? 0)])) {
+    $openFor = (int)$_POST['racer_id']; $openErr = $flash;
+}
 $reveal = null;
 if (isset($_SESSION['santa_reveal']) && ($_SESSION['santa_reveal']['season'] ?? '') === $seasonId) {
     $reveal = (int)$_SESSION['santa_reveal']['racer'];
@@ -96,7 +102,8 @@ $rank = ['open' => 0, 'wrapped' => 1, 'none' => 2];
 usort($people, fn($a, $b) => ($rank[$state($a)] <=> $rank[$state($b)])
     ?: ((int)($presents[$b]['value'] ?? 0) <=> (int)($presents[$a]['value'] ?? 0))
     ?: strcmp($names[$a] ?? '', $names[$b] ?? ''));
-$wrappedIds = array_values(array_filter($people, fn($r) => $state($r) === 'wrapped'));
+if ($openFor !== null && $state($openFor) === 'wrapped') $flash = '';   // shown in the prompt instead
+else $openFor = null;
 // $yours: the unwrapping, said to the racer who opened it; the tree is seen by everyone.
 $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, $names): string {
     $p = $presents[$rid] ?? null;
@@ -114,7 +121,8 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
             Your score is your best <strong><?= $n ?> GPs</strong>, plus one present. Everyone in the draw is someone's
             Secret Santa, in one loop, so nobody gives to the person giving to them. Your present is sealed at your
             <strong>first race</strong>: one GP score from your Secret Santa, their best GP of the season so far or their
-            career average if that is higher. It counts once you <strong>open it</strong> below; one nobody opened opens
+            career average if that is higher. It counts once you <strong>open it</strong>: tap your present below and enter
+            your profile code. One nobody opened opens
             itself when the season ends. Newcomers get a present from the OMK.
             <?= $revealed ? 'The Santas have been revealed.' : 'Who gave what is revealed at the awards night.' ?>
         </p>
@@ -145,38 +153,24 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
         <?php else: ?>
         <div class="santa-tree">
             <?php foreach ($people as $rid): $st = $state($rid); $p = $presents[$rid] ?? null; ?>
-            <div class="santa-gift santa-gift--<?= $st ?>" id="present-<?= (int)$rid ?>">
-                <div class="santa-box" aria-hidden="true"><?= $st === 'open' ? (int)$p['value'] : ($st === 'wrapped' ? '🎁' : '·') ?></div>
-                <div class="santa-name"><a href="/racer/<?= (int)$rid ?>"><?= htmlspecialchars($names[$rid] ?? '?') ?></a></div>
-                <div class="santa-state">
+            <?php $label = ($names[$rid] ?? '?') . ($st === 'wrapped' ? ': open this present' : ($st === 'open' ? ': present worth ' . (int)$p['value'] : ': no present yet')); ?>
+            <button type="button" class="santa-gift santa-gift--<?= $st ?>" id="present-<?= (int)$rid ?>" aria-label="<?= htmlspecialchars($label) ?>"
+                    data-rid="<?= (int)$rid ?>" data-state="<?= $st ?>" data-name="<?= htmlspecialchars($names[$rid] ?? '?') ?>"
+                    data-value="<?= $p ? (int)$p['value'] : '' ?>" data-from="<?= htmlspecialchars($fromText($rid)) ?>"
+                    data-santa="<?= $revealed && isset($santaOf[$rid]) ? htmlspecialchars($names[$santaOf[$rid]] ?? '') : '' ?>">
+                <span class="santa-box" aria-hidden="true"><?= $st === 'open' ? (int)$p['value'] : ($st === 'wrapped' ? '🎁' : '·') ?></span>
+                <span class="santa-name"><?= htmlspecialchars($names[$rid] ?? '?') ?></span>
+                <span class="santa-state">
                     <?php if ($st === 'open'): ?><?= htmlspecialchars($fromText($rid)) ?>
-                    <?php elseif ($st === 'wrapped'): ?>wrapped · waiting to be opened
+                    <?php elseif ($st === 'wrapped'): ?>wrapped · tap to open
                     <?php else: ?>race once to earn it<?php endif; ?>
-                </div>
-                <?php if ($revealed && isset($santaOf[$rid]) && $st === 'none'): ?><div class="santa-state">Santa: <?= htmlspecialchars($names[$santaOf[$rid]] ?? '?') ?></div><?php endif; ?>
-            </div>
+                </span>
+                <?php if ($revealed && isset($santaOf[$rid]) && $st === 'none'): ?><span class="santa-state">Santa: <?= htmlspecialchars($names[$santaOf[$rid]] ?? '?') ?></span><?php endif; ?>
+            </button>
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
     </section>
-
-    <?php if (!$s['over'] && $wrappedIds): ?>
-    <section class="card santa-form-card">
-        <h2 class="card-header">Open your present</h2>
-        <form method="POST" class="santa-form" autocomplete="off">
-            <?= csrf_field() ?>
-            <input type="hidden" name="action" value="open">
-            <label for="santa-open-who">Who are you?</label>
-            <select id="santa-open-who" name="racer_id" required>
-                <option value="">Pick your name</option>
-                <?php foreach ($wrappedIds as $rid): ?><option value="<?= (int)$rid ?>"><?= htmlspecialchars($names[$rid] ?? '?') ?></option><?php endforeach; ?>
-            </select>
-            <label for="santa-open-code">Profile code</label>
-            <input id="santa-open-code" type="text" name="code" required autocapitalize="characters" spellcheck="false">
-            <button type="submit" class="btn btn-primary">🎁 Open it</button>
-        </form>
-    </section>
-    <?php endif; ?>
 
     <?php if (!$s['over'] && $draw && !$revealed): ?>
     <section class="card santa-form-card">
@@ -209,6 +203,82 @@ $fromText = function (int $rid, bool $yours = false) use ($presents, $revealed, 
     </section>
     <?php endif; ?>
 </div>
+
+<?php if (!$s['over']): ?>
+<dialog class="santa-dialog" id="santa-open-dialog" aria-labelledby="santa-open-title">
+    <form method="POST" autocomplete="off" class="santa-dialog-form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="open">
+        <input type="hidden" name="racer_id" id="santa-open-rid" value="<?= (int)($openFor ?? 0) ?>">
+        <div class="santa-dialog-gift" aria-hidden="true">🎁</div>
+        <h2 id="santa-open-title"><?= $openFor !== null ? 'Open ' . htmlspecialchars($names[$openFor] ?? '') . '’s present' : 'Open the present' ?></h2>
+        <p class="santa-dialog-lead">Is it yours? Enter your profile code to open it. It counts from the moment it is open.</p>
+        <label for="santa-open-code">Profile code</label>
+        <input id="santa-open-code" type="text" name="code" required autocapitalize="characters" spellcheck="false" inputmode="text">
+        <p class="santa-dialog-error" id="santa-open-error" role="alert"><?= htmlspecialchars($openErr) ?></p>
+        <div class="santa-dialog-buttons">
+            <button type="submit" class="btn btn-primary">🎁 Open it</button>
+            <button type="button" class="btn btn-secondary" data-close>Not now</button>
+        </div>
+    </form>
+</dialog>
+<?php endif; ?>
+<dialog class="santa-dialog" id="santa-info-dialog" aria-labelledby="santa-info-title">
+    <div class="santa-dialog-gift" aria-hidden="true" id="santa-info-box"></div>
+    <h2 id="santa-info-title"></h2>
+    <p class="santa-dialog-lead" id="santa-info-text"></p>
+    <div class="santa-dialog-buttons">
+        <a class="btn btn-secondary" id="santa-info-profile" href="#">Profile</a>
+        <button type="button" class="btn btn-primary" data-close>Close</button>
+    </div>
+</dialog>
+<script>
+(function () {
+    const openDlg = document.getElementById('santa-open-dialog');
+    const infoDlg = document.getElementById('santa-info-dialog');
+    const show = (d) => { if (d && !d.open) { d.showModal(); } };
+    document.querySelectorAll('.santa-dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+    document.querySelectorAll('.santa-dialog').forEach(d => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+
+    function openPrompt(tile, err) {
+        if (!openDlg) return;
+        document.getElementById('santa-open-rid').value = tile.dataset.rid;
+        document.getElementById('santa-open-title').textContent = 'Open ' + tile.dataset.name + '’s present';
+        document.getElementById('santa-open-error').textContent = err || '';
+        const code = document.getElementById('santa-open-code');
+        if (!err) code.value = '';
+        show(openDlg);
+        code.focus();
+    }
+    function openInfo(tile) {
+        const name = tile.dataset.name, st = tile.dataset.state;
+        document.getElementById('santa-info-box').textContent = st === 'open' ? tile.dataset.value : '🎄';
+        document.getElementById('santa-info-title').textContent = st === 'open' ? name + '’s present' : name;
+        document.getElementById('santa-info-text').textContent = st === 'open'
+            ? 'Opened: worth ' + tile.dataset.value + ', ' + tile.dataset.from + '. It counts in the standings.'
+            : name + ' has not raced yet this season. Their present is sealed at their first race.' + (tile.dataset.santa ? ' Their Secret Santa was ' + tile.dataset.santa + '.' : '');
+        document.getElementById('santa-info-profile').href = '/racer/' + tile.dataset.rid;
+        document.getElementById('santa-info-profile').textContent = name + '’s profile';
+        show(infoDlg);
+    }
+    document.querySelectorAll('.santa-gift').forEach(tile => tile.addEventListener('click', () => {
+        tile.dataset.state === 'wrapped' ? openPrompt(tile) : openInfo(tile);
+    }));
+
+    // A failed attempt comes back with its prompt open; a link to #present-N
+    // (the profile card) opens that present's prompt, unless it is unwrapping now.
+    const failed = <?= jsonForScript($openFor) ?>;
+    if (failed) { const t = document.getElementById('present-' + failed); if (t) openPrompt(t, document.getElementById('santa-open-error').textContent); }
+    const fromHash = () => {
+        if (document.getElementById('santa-unwrap')) return;
+        const m = location.hash.match(/^#present-(\d+)$/);
+        const t = m && document.getElementById('present-' + m[1]);
+        if (t && t.dataset.state === 'wrapped') openPrompt(t);
+    };
+    if (!failed) fromHash();
+    window.addEventListener('hashchange', fromHash);
+})();
+</script>
 
 <?php if ($reveal !== null && isset($presents[$reveal])): $rp = $presents[$reveal]; ?>
 <div class="santa-unwrap" id="santa-unwrap" role="dialog" aria-modal="true" aria-labelledby="santa-unwrap-title">

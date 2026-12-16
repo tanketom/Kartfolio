@@ -6517,7 +6517,10 @@ th.rotate > div {
 .santa-peek { border-left: 6px solid #1f7a3a; }
 .santa-peek p { margin: 0 0 8px; }
 .santa-tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; margin-top: 8px; }
-.santa-gift { text-align: center; padding: 14px 8px 12px; border-radius: 14px; background: #fff; border: 2px solid var(--gray-200); min-width: 0; scroll-margin-top: 90px; }
+.santa-gift { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 8px 12px; border-radius: 14px; background: #fff; border: 2px solid var(--gray-200); min-width: 0; scroll-margin-top: 90px; font: inherit; color: inherit; cursor: pointer; width: 100%; transition: transform 0.15s, box-shadow 0.15s; }
+.santa-gift:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08); }
+.santa-gift:focus-visible { outline: 3px solid #1f7a3a; outline-offset: 2px; }
+.santa-gift--wrapped:hover .santa-box { animation-duration: 0.9s; }
 .santa-gift--wrapped { border-color: #e8b4b8; background: #fff8f8; }
 .santa-gift--open { border-color: #9fd3ae; background: #f3fbf5; }
 .santa-gift--none { border-style: dashed; opacity: 0.75; }
@@ -6527,7 +6530,19 @@ th.rotate > div {
 .santa-gift--none .santa-box { color: var(--gray-400); }
 .santa-gift--wrapped .santa-box { animation: santa-wiggle 3.2s ease-in-out infinite; }
 .santa-name { font-weight: 800; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.santa-name a { color: var(--gray-900); text-decoration: none; }
+.santa-name { color: var(--gray-900); max-width: 100%; }
+/* the prompts that open from a present */
+.santa-dialog { border: 0; border-radius: 20px; padding: 24px 22px 20px; width: min(380px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); text-align: center; color: #1b1b1f; background: #fff; }
+.santa-dialog::backdrop { background: rgba(20, 12, 12, 0.6); }
+.santa-dialog h2 { margin: 6px 0 6px; font-family: var(--font-display); font-size: 1.5rem; color: #b3121f; }
+.santa-dialog-gift { font-size: 3.2rem; line-height: 1; font-family: var(--font-display); color: #1f7a3a; font-weight: 700; }
+.santa-dialog-lead { margin: 0 0 14px; color: var(--gray-700); line-height: 1.45; }
+.santa-dialog-form { display: grid; gap: 6px; }
+.santa-dialog-form label { font-weight: 700; font-size: 0.9rem; text-align: left; }
+.santa-dialog-form input[type=text] { font-family: "DM Mono", ui-monospace, monospace; font-size: 1.4rem; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; padding: 10px; border-radius: 10px; border: 2px solid var(--gray-300); }
+.santa-dialog-error { min-height: 1.2em; margin: 2px 0 6px; color: #b3121f; font-weight: 600; font-size: 0.9rem; }
+.santa-dialog-error:empty { min-height: 0; margin: 0; }
+.santa-dialog-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
 .santa-state { font-size: 0.78rem; color: var(--gray-600); margin-top: 2px; }
 .santa-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 460px; }
 .santa-form label { font-weight: 600; font-size: 0.9rem; }

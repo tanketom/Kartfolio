@@ -1228,7 +1228,10 @@ Cross-reference if you find half-implemented work:
   (`santaPresentValue()`), so opening early is never worse than their usual. Someone outside
   the draw gets an OMK present worth the league average and gives none. **A present counts
   only once opened** on /secret-santa with the racer's profile code (POST + CSRF +
-  `throttleAllow('santa')`), which plays an unwrapping once (session flash). Unopened ones
+  `throttleAllow('santa')`), which plays an unwrapping once (session flash). Each present
+  under the tree is a button: a wrapped one opens a `<dialog>` code prompt for that racer
+  (a wrong code brings the prompt back with the reason, and `#present-N`, which the profile
+  card links to, opens it); an opened or unearned one opens an info box with a profile link. Unopened ones
   count once the season is over and are marked `opened_by = 'omk'`: kind gifts only. The value
   is sealed at the first race, not at the click, or the best play would be never to open it.
   A Santa can look up their giftee and what the present is worth on the same page; the
